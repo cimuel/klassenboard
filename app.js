@@ -221,6 +221,22 @@ const BLOCKS = {
 };
 // Breite eines Feldes im Querformat (Laptop, Beamer, Tablet quer). Auf dem Handy immer untereinander.
 const WIDTHS = { full: "Ganze Breite", two: "Zwei Drittel", half: "Halbe Breite", third: "Ein Drittel" };
+const HEIGHTS = { auto: "Höhe automatisch", full: "Ganze Höhe", two: "Zwei Drittel hoch", half: "Halbe Höhe", third: "Ein Drittel hoch" };
+// Farbe so anpassen, dass sie auf den Karten lesbar ist (dunkler Modus: aufhellen, heller Modus: abdunkeln)
+const darkUI = () => window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+function readable(hex) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex || "")) return hex;
+  let [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const lum = (r2, g2, b2) => (0.2126 * r2 + 0.7152 * g2 + 0.0722 * b2) / 255;
+  const dark = darkUI();
+  for (let k = 0; k < 12; k++) {
+    const L = lum(r, g, b);
+    if (dark ? L >= 0.5 : L <= 0.55) break;
+    const t = dark ? 255 : 0; r += (t - r) * 0.18; g += (t - g) * 0.18; b += (t - b) * 0.18;
+  }
+  return "#" + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
+}
+const setAccent = (c) => document.documentElement.style.setProperty("--accent", readable(c || "#2563eb"));
 const TEAM_COLORS = ["#2563eb", "#e11d48", "#16a34a", "#d97706", "#7c3aed", "#0891b2", "#db2777", "#65a30d"];
 
 // ------------------------------------------------------------- Gemeinsame Block-Darstellung
@@ -268,7 +284,7 @@ function blockHTML(b, role, code) {
         ${!T && !groups[0].names ? `<p class="muted small">Wer in welcher Gruppe ist, zeigt die Lehrperson vorne.</p>` : ""}`;
     }
     case "timer": {
-      return `<div class="timerbox" ${/^#[0-9a-f]{6}$/i.test(b.color || "") ? `style="--tc:${b.color}"` : ""}><div class="tasktitle">${esc(b.label)}</div>
+      return `<div class="timerbox" ${/^#[0-9a-f]{6}$/i.test(b.color || "") ? `style="--tc:${readable(b.color)}"` : ""}><div class="tasktitle">${esc(b.label)}</div>
         ${b.style === "visual" ? dialSVG(b, T && !b.endsAt) : ""}
         <div class="timer ${b.style === "visual" ? "small-timer" : ""}" data-timer="${b.id}">${fmtTime(b.seconds)}</div>
         ${T ? `<div class="row center">
@@ -391,7 +407,7 @@ function renderBlocks(container, board, role, code, opts = {}) {
     let el = existing.get(b.id);
     if (!el || el.dataset.sig !== sig) {
       const fresh = document.createElement("section");
-      fresh.className = `block card type-${b.type}${b.hidden ? " hiddenblock" : ""} w-${WIDTHS[b.width] ? b.width : "half"}`;
+      fresh.className = `block card type-${b.type}${b.hidden ? " hiddenblock" : ""} w-${WIDTHS[b.width] ? b.width : "half"} h-${HEIGHTS[b.height] ? b.height : "auto"}`;
       fresh.dataset.id = b.id; fresh.dataset.sig = sig;
       fresh.innerHTML = (opts.wrap ? opts.wrap(b, idx, blocks.length) : "") + `<div class="blockbody">${blockHTML(b, role, code)}</div>`;
       if (el) el.replaceWith(fresh); else container.appendChild(fresh);
@@ -501,6 +517,18 @@ async function syncRoom(room, code, live, roomBoard) {
 }
 
 // Gut sichtbare Anzeige, ob SuS das Board gerade sehen
+// Präsentation: nur grüner Rahmen + kleiner Schalter in der Kopfzeile
+function livePill(el, board, toggle, roomInfo) {
+  if (!el) return;
+  const live = board.live !== false, ri = roomInfo || {};
+  document.body.classList.toggle("is-live", live);
+  document.body.classList.toggle("is-private", !live);
+  el.innerHTML = live
+    ? `<button class="livepill on" title="SuS sehen dieses Board${ri.room && !ri.here ? " (Klassenzimmer zeigt ein anderes Board)" : ""}. Klicken = Teilen beenden">● LIVE${ri.room && !ri.here ? " ⚠" : ""}</button>`
+    : `<button class="livepill off" title="SuS sehen dieses Board nicht. Klicken = teilen">⏸ Nicht geteilt</button>`;
+  $("button", el).onclick = toggle;
+}
+
 function liveBar(el, board, toggle, roomInfo) {
   if (!el) return;
   const live = board.live !== false;
@@ -570,7 +598,7 @@ async function studentView(code, room) {
   const opts = { votes: () => votes, rerender: () => draw() };
   const draw = () => {
     $("#btitle").textContent = board.title; document.title = board.title;
-    document.documentElement.style.setProperty("--accent", board.accent || "#2563eb");
+    setAccent(board.accent);
     applyBackground(board);
     if (board.live === false) {
       container.innerHTML = `<div class="waiting card"><div class="pulse">⏸</div><h2>Gerade nicht geteilt</h2><p class="muted">Sobald die Lehrperson das Board freigibt, erscheint es hier automatisch.</p></div>`;
@@ -609,7 +637,7 @@ async function editorView(code) {
   </header>
   <div id="livebar"></div></div>
   <main class="wrap">
-    <p class="muted small layouthint">Tipp: Mit „▭ Breite“ oben in jedem Feld legst du fest, wie die Felder im Querformat (Laptop, Beamer) nebeneinander stehen. Auf dem Handy stehen sie immer untereinander. Die Reihenfolge änderst du mit ▲▼.</p>
+    <p class="muted small layouthint">Tipp: Mit „▭ Breite“ und „↕ Höhe“ oben in jedem Feld legst du fest, wie die Felder im Präsentationsmodus angeordnet sind (Höhe = Anteil des Bildschirms, damit nichts scrollt). Auf dem Handy stehen sie immer untereinander. Die Reihenfolge änderst du mit ▲▼.</p>
     <div id="blocks" class="blocks"></div>
     <div class="addbar card"><span class="muted small">Hinzufügen:</span>${Object.entries(BLOCKS).map(([k, v]) => `<button class="btn" data-add="${k}">${v.icon} ${v.label}</button>`).join("")}</div>
     <details class="card settings"><summary>🎨 Aussehen: Hintergrund und Farbe</summary>
@@ -643,6 +671,7 @@ async function editorView(code) {
       <span class="blocktype">${BLOCKS[b.type]?.icon || ""} ${BLOCKS[b.type]?.label || b.type}${b.hidden ? " · <i>für SuS verborgen</i>" : ""}</span>
       <span class="btns">
         <select class="widthsel" data-width title="Breite im Querformat (Laptop/Beamer)">${Object.entries(WIDTHS).map(([k, v]) => `<option value="${k}" ${(b.width || "half") === k ? "selected" : ""}>▭ ${v}</option>`).join("")}</select>
+        <select class="widthsel" data-height title="Höhe im Präsentationsmodus">${Object.entries(HEIGHTS).map(([k, v]) => `<option value="${k}" ${(b.height || "auto") === k ? "selected" : ""}>↕ ${v}</option>`).join("")}</select>
         <button class="icon" data-tool="up" ${idx === 0 ? "disabled" : ""} title="Nach oben">▲</button>
         <button class="icon" data-tool="down" ${idx === n - 1 ? "disabled" : ""} title="Nach unten">▼</button>
         <button class="icon" data-tool="hide" title="Für SuS ein-/ausblenden">${b.hidden ? "🙈" : "👁"}</button>
@@ -673,6 +702,8 @@ async function editorView(code) {
       });
       const wsel = $("[data-width]", el);
       if (wsel) wsel.onchange = () => { const bb = board.blocks.find((x) => x.id === id); bb.width = wsel.value; draw(); persist(true); };
+      const hsel = $("[data-height]", el);
+      if (hsel) hsel.onchange = () => { const bb = board.blocks.find((x) => x.id === id); bb.height = hsel.value; draw(); persist(true); };
       const b = board.blocks.find((x) => x.id === id);
       if (editing.has(id)) { wireEditor(el, b, code, () => { refreshPreview(el, b); persist(); }); showTexProblems(el); }
     });
@@ -686,14 +717,14 @@ async function editorView(code) {
   };
   draw();
   $("#title").oninput = (e) => { board.title = e.target.value; persist(); };
-  $("#accent").oninput = (e) => { board.accent = e.target.value; document.documentElement.style.setProperty("--accent", board.accent); persist(); };
+  $("#accent").oninput = (e) => { board.accent = e.target.value; setAccent(board.accent); persist(); };
   const setBg = (bg) => { board.bg = bg; applyBackground(board); persist(true); };
   $$("[data-bg]").forEach((x) => x.onclick = () => { setBg(x.dataset.bg === "none" ? null : { kind: "preset", value: x.dataset.bg }); $$("[data-bg]").forEach((y) => y.classList.toggle("sel", y === x)); });
   $("#bgcolor").onchange = (e) => setBg({ kind: "color", value: e.target.value });
   $("#bgurl").onchange = (e) => { const v = e.target.value.trim(); if (/^https:\/\//.test(v)) setBg({ kind: "image", value: v }); else if (v) toast("Bitte eine https-Adresse"); };
   $("#bgfile").onchange = async (e) => { const file = e.target.files[0]; if (!file) return; try { setBg({ kind: "image", value: await shrinkImage(file) }); toast("Hintergrund gesetzt"); } catch (err) { toast(err.message); } };
   applyBackground(board);
-  document.documentElement.style.setProperty("--accent", board.accent || "#2563eb");
+  setAccent(board.accent);
   $$("[data-add]").forEach((btn) => btn.onclick = () => {
     const t = btn.dataset.add; const b = { id: uid(), type: t, ...BLOCKS[t].make() };
     board.blocks.push(b); editing.add(b.id); draw(); persist(true);
@@ -904,28 +935,32 @@ async function presenterView(code) {
   const room = token ? await myRoom() : null; let roomBoard = null;
   let votes = [];
   document.body.className = "present";
-  app.innerHTML = `<div class="sticky"><header class="bar presentbar">
-      ${token ? `<a href="#/lp/${code}" class="btn ghost">✎</a>` : `<a href="#/" class="btn ghost">←</a>`}
+  app.innerHTML = `<header class="bar presentbar" id="pbar">
+      ${token ? `<a href="#/lp/${code}" class="btn ghost" title="Bearbeiten">✎</a>` : `<a href="#/" class="btn ghost">←</a>`}
       <h1 id="btitle"></h1>
-      <div class="joininfo"><div><div class="small muted">${room ? "Klassenzimmer-Code" : "Beitreten mit Code"}</div><div class="mono bigcode">${room || code}</div></div><div class="qrmini" title="Gross anzeigen">${qrSVG(joinURL(room || code), 3)}</div>
-      <button class="btn ghost" id="fs" title="Vollbild">⛶</button></div>
-    </header>${token ? `<div id="livebar"></div>` : ""}</div><main class="wrap wide"><div id="blocks" class="blocks grid"></div></main>`;
+      ${token ? `<span id="livepill"></span>` : ""}
+      <div class="joininfo" title="Gross anzeigen"><span class="small muted">${room ? "🏫" : "Code"}</span><span class="mono pcode">${room || code}</span><span class="qrmini">${qrSVG(joinURL(room || code), 2)}</span></div>
+      <button class="btn ghost" id="fs" title="Vollbild">⛶</button>
+    </header><main class="wrap wide fit"><div id="blocks" class="blocks grid"></div></main>`;
+  // verfügbare Höhe für "↕ Höhe" (ohne Scrollen)
+  const fit = () => { const h = window.innerHeight - ($("#pbar")?.offsetHeight || 0) - 24; container.style.setProperty("--avail", Math.max(300, h) + "px"); };
   const container = $("#blocks");
+  fit(); window.addEventListener("resize", fit); cleanup.push(() => window.removeEventListener("resize", fit));
   const save = () => store.saveBoard(code, board).catch((e) => toast(e.message));
   const update = token ? (id, fn) => { const b = board.blocks.find((x) => x.id === id); if (b) { fn(b); board.updatedAt = Date.now(); draw(); save(); } } : null;
   const opts = { votes: () => votes, update };
   const draw = () => {
     $("#btitle").textContent = board.title;
-    document.documentElement.style.setProperty("--accent", board.accent || "#2563eb");
+    setAccent(board.accent);
     applyBackground(board);
-    if (token) liveBar($("#livebar"), board, () => {
+    if (token) livePill($("#livepill"), board, () => {
       board.live = board.live === false; board.updatedAt = Date.now(); draw(); save();
       syncRoom(room, code, board.live !== false, roomBoard);
     }, { room, here: roomBoard === code });
     renderBlocks(container, { ...board, blocks: board.blocks.filter((b) => !b.hidden) }, token ? "present" : "student", code, opts);
   };
   draw();
-  $(".qrmini").onclick = () => shareModal(code, room);
+  $(".joininfo").onclick = () => shareModal(code, room);
   if (room) cleanup.push(store.subscribeRoom(room, (r) => { roomBoard = r?.board || null; draw(); }));
   $("#fs").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
   cleanup.push(store.subscribeBoard(code, (nb) => { if (nb) { board = nb; draw(); } }));

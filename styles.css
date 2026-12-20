@@ -323,3 +323,33 @@ body.bg-dark .muted.center, body.bg-dark .wrap > .row label, body.bg-dark .credi
 body.student .tex-unknown, body.present .tex-unknown { background: none; color: inherit; font-family: inherit; }
 .texwarn { margin-top: .5em; padding: .5em .7em; border-radius: 8px; background: #fef3c7; color: #78350f; }
 .texwarn code { background: rgba(255,255,255,.6); padding: 0 .25em; border-radius: 4px; }
+
+/* ---------- Präsentation: kompakt, ohne Scrollen ---------- */
+.presentbar { position: sticky; top: 0; padding: .3em 1em; gap: .8em; }
+.presentbar h1 { font-size: 1.25em; }
+.presentbar .joininfo { cursor: zoom-in; gap: .5em; }
+.pcode { font-size: 1.25em; font-weight: 800; color: var(--accent); }
+.presentbar .qrmini svg { width: 2.4em; height: 2.4em; }
+.livepill { border: none; border-radius: 99px; padding: .3em .9em; font-weight: 700; cursor: pointer; font-size: .85em; }
+.livepill.on { background: #16a34a; color: #fff; }
+.livepill.off { background: #64748b; color: #fff; }
+main.fit { padding-top: .6em; padding-bottom: .6em; }
+.present .blocks { gap: .7em; }
+.present .block.card { padding: .8em 1em; }
+.present .blocks.grid > .h-full { height: calc(var(--avail) * 1); }
+.present .blocks.grid > .h-two { height: calc(var(--avail) * .6667 - .35em); }
+.present .blocks.grid > .h-half { height: calc(var(--avail) * .5 - .35em); }
+.present .blocks.grid > .h-third { height: calc(var(--avail) * .3333 - .47em); }
+.present .block:not(.h-auto) { display: flex; flex-direction: column; overflow: auto; }
+.present .block:not(.h-auto) > .blockbody { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.present .block:not(.h-auto) .timerbox { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.present .block:not(.h-auto) .dialwrap { flex: 1; min-height: 0; }
+.present .block:not(.h-auto) .dial { height: 100%; width: auto; max-width: 100%; }
+.present .block:not(.h-auto) .chartbox { flex: 1; height: auto; min-height: 8em; }
+.present .h-auto .dial { max-height: calc(var(--avail) * .62); width: auto; max-width: 100%; }
+.present .h-auto .chartbox { height: calc(var(--avail) * .5); }
+.present .dialwrap .muted { display: none; }
+.present .timer.small-timer { font-size: clamp(1.6em, 4vh, 3em); }
+@media (max-width: 640px) { .present .blocks.grid > .block { height: auto !important; } }
+.present .block:not(.h-auto) .dialwrap { display: flex; justify-content: center; align-items: center; }
+.present .block:not(.h-auto) .dialwrap .dial { height: 100%; max-height: 100%; }
