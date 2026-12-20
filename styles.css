@@ -307,3 +307,19 @@ body.bg-dark .muted.center, body.bg-dark .wrap > .row label, body.bg-dark .credi
 .timerbox .timer:not(.low):not(.over) { color: var(--tc); }
 .timerbox .dial.low .wedge { fill: var(--warn); }
 .timerbox input[type=color] { width: 2em; height: 1.6em; }
+
+/* LaTeX-Textumgebungen */
+.tx-center { text-align: center; }
+.tx-right { text-align: right; }
+.tx-left { text-align: left; }
+.tx-quote { border-left: 4px solid var(--line); padding-left: 1em; color: var(--muted); font-style: italic; }
+.tx-sc { font-variant: small-caps; }
+.tx-fbox { border: 1.5px solid currentColor; padding: 0 .3em; }
+.tx-box { padding: 0 .3em; border-radius: 4px; }
+.tx-table { border-collapse: collapse; margin: .5em auto; }
+.tx-table td { border: 1px solid var(--line); padding: .35em .8em; text-align: center; }
+.md hr { border: none; border-top: 1.5px solid var(--line); margin: .6em 0; }
+.tex-unknown { background: #fef3c7; color: #92400e; border-radius: 4px; padding: 0 .2em; font-family: ui-monospace, monospace; font-size: .9em; }
+body.student .tex-unknown, body.present .tex-unknown { background: none; color: inherit; font-family: inherit; }
+.texwarn { margin-top: .5em; padding: .5em .7em; border-radius: 8px; background: #fef3c7; color: #78350f; }
+.texwarn code { background: rgba(255,255,255,.6); padding: 0 .25em; border-radius: 4px; }

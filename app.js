@@ -1,5 +1,5 @@
 import { store } from "./store.js";
-import { esc, md, drawChart, fmtTime, tally, resultsHTML, compileExpr } from "./render.js";
+import { esc, md, drawChart, fmtTime, tally, resultsHTML, compileExpr, texProblems } from "./render.js";
 import { uid } from "./adapters/common.js";
 import { stickerImg, pickSticker, embedHTML, makeGroups, BACKGROUNDS, applyBackground, shrinkImage, FOLDER_COLORS, folderIcon } from "./features.js";
 
@@ -674,13 +674,14 @@ async function editorView(code) {
       const wsel = $("[data-width]", el);
       if (wsel) wsel.onchange = () => { const bb = board.blocks.find((x) => x.id === id); bb.width = wsel.value; draw(); persist(true); };
       const b = board.blocks.find((x) => x.id === id);
-      if (editing.has(id)) wireEditor(el, b, code, () => { refreshPreview(el, b); persist(); });
+      if (editing.has(id)) { wireEditor(el, b, code, () => { refreshPreview(el, b); persist(); }); showTexProblems(el); }
     });
   };
   const refreshPreview = (el, b) => {
     const body = $(".blockbody", el); body.innerHTML = blockHTML(b, "teacher", code);
     hydrate(el, b, "teacher", code, opts);
     el.dataset.sig = JSON.stringify(b) + "|edit";
+    showTexProblems(el);
     $(".blocktype", el).innerHTML = `${BLOCKS[b.type]?.icon || ""} ${BLOCKS[b.type]?.label}${b.hidden ? " · <i>für SuS verborgen</i>" : ""}`;
   };
   draw();
@@ -704,11 +705,23 @@ async function editorView(code) {
   startTicker(() => board);
 }
 
+// Rückmeldung im Editor, wenn LaTeX nicht dargestellt werden kann
+function showTexProblems(el) {
+  const ed = $(".editor", el); if (!ed) return;
+  let box = $(".texwarn", ed);
+  const { unknown, errs } = texProblems($(".blockbody", el));
+  if (!unknown.length && !errs.length) { box?.remove(); return; }
+  if (!box) { box = document.createElement("div"); box.className = "texwarn small"; ed.appendChild(box); }
+  box.innerHTML = (unknown.length ? `⚠️ Unbekannt und darum als Text angezeigt: ${unknown.map((u) => `<code>${esc(u)}</code>`).join(" ")}. ` : "")
+    + (errs.length ? `⚠️ Formelfehler: ${errs.map((e) => `<code>${esc(e)}</code>`).join(" ")}. ` : "")
+    + `Unterstützt sind u. a. \\textbf, \\textit, \\underline, \\textcolor, \\Large, center, itemize, enumerate, tabular und alle Formeln zwischen $…$.`;
+}
+
 // Formulare je Blocktyp
 const help = `<details class="help small"><summary>LaTeX-Hilfe</summary>
   <p><code>$x^2$</code> → Formel im Text · <code>$$\\frac{a}{b}$$</code> → abgesetzte Formel ·
   <code>\\sqrt{x}</code> <code>\\int_0^1</code> <code>\\sum_{i=1}^n</code> <code>\\vec{v}</code> <code>\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}</code> ·
-  Chemie: <code>$\\ce{H2O}$</code> · Text: <code>\\textbf{fett}</code> oder <code>**fett**</code>, <code>\\textit{kursiv}</code> oder <code>*kursiv*</code>, <code>- Liste</code>, <code>## Titel</code></p></details>`;
+  Chemie: <code>$\\ce{H2O}$</code> · Zentriert: <code>\\begin{center}…\\end{center}</code> · Farbe: <code>\\textcolor{red}{…}</code> · Grösse: <code>{\\Large …}</code> · Text: <code>\\textbf{fett}</code> oder <code>**fett**</code>, <code>\\textit{kursiv}</code> oder <code>*kursiv*</code>, <code>- Liste</code>, <code>## Titel</code></p></details>`;
 
 function editorForm(b, code) {
   const f = (label, field, val, attrs = "") => `<label class="fld"><span>${label}</span><input data-f="${field}" value="${esc(val ?? "")}" ${attrs}></label>`;

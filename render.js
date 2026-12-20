@@ -21,30 +21,91 @@ function inline(s) {
     .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
 }
 
-// Mini-Markdown mit LaTeX: $...$ inline, $$...$$ abgesetzt, \( \) und \[ \] ebenfalls.
+// ---------- LaTeX-Textbefehle (ausserhalb von $…$) ----------
+const TEXCOLORS = { red: "#dc2626", blue: "#2563eb", green: "#16a34a", orange: "#ea580c", purple: "#7c3aed", violet: "#7c3aed",
+  yellow: "#ca8a04", brown: "#92400e", gray: "#6b7280", grey: "#6b7280", black: "#111827", white: "#ffffff", cyan: "#0891b2",
+  magenta: "#c026d3", pink: "#db2777", teal: "#0d9488", olive: "#4d7c0f", lime: "#65a30d", darkgray: "#374151", lightgray: "#d1d5db" };
+const texColor = (c) => { c = String(c || "").trim(); return /^#[0-9a-f]{3,6}$/i.test(c) ? c : TEXCOLORS[c.toLowerCase()] || null; };
+const SIZES = { tiny: ".6em", scriptsize: ".7em", footnotesize: ".8em", small: ".9em", normalsize: "1em", large: "1.2em", Large: "1.44em", LARGE: "1.73em", huge: "2.07em", Huge: "2.49em" };
+const ENVS = { center: "tx-center", flushleft: "tx-left", flushright: "tx-right", quote: "tx-quote", quotation: "tx-quote" };
+const IGNORE = new Set(["noindent", "centering", "raggedright", "raggedleft", "indent", "normalfont", "maketitle", "clearpage", "newpage", "pagebreak", "linebreak", "vfill", "hfill", "smallskip", "medskip", "bigskip", "displaystyle", "selectfont"]);
+
+// Ersetzt Textbefehle durch Platzhalter; tag(open, close) liefert Marken, die nach dem Escapen zu HTML werden.
+function latexText(s, tag, keep) {
+  const wrap = (open, close, inner) => { const [a, b] = tag(open, close); return a + inner + b; };
+  // Sonderzeichen und einfache Ersetzungen
+  s = s.replace(/\\(%|&|#|_|\{|\}|\$)/g, (_, c) => ({ "{": "\u0005", "}": "\u0006", "&": "\u0008" }[c] || c))
+    .replace(/\\(?:ldots|dots|textellipsis)\b\s?/g, "…").replace(/\\LaTeX\b\s?/g, "LaTeX").replace(/\\TeX\b\s?/g, "TeX")
+    .replace(/\\glqq\b\s?|"`/g, "„").replace(/\\grqq\b\s?|"'/g, "“").replace(/\\(?:euro|EUR)\b(\{\})?/g, "€")
+    .replace(/\\S\b\s?/g, "§").replace(/\\today\b/g, new Date().toLocaleDateString("de-CH"))
+    .replace(/(^|[^\\])\\(?:,|;|:|!)/g, "$1 ").replace(/\\(?:quad|qquad)\b\s?/g, "  ");
+  // Aufzählungen
+  for (let k = 0; k < 3; k++) {
+    s = s.replace(/\\begin\{(itemize|enumerate|description)\}((?:(?!\\begin\{(?:itemize|enumerate|description)\})[\s\S])*?)\\end\{\1\}/g, (_, env, body) =>
+      "\n" + body.replace(/\s*\\item\s*(?:\[([^\]]*)\])?\s*/g, (m, lab) =>
+        "\n" + (env === "enumerate" ? "1. " : "- ") + (lab ? wrap("<strong>", "</strong>", lab) + " " : "")).trim() + "\n");
+  }
+  // Befehle mit Argumenten (innen zuerst)
+  for (let k = 0; k < 6; k++) {
+    const before = s;
+    s = s.replace(/\\textcolor\{([^{}]*)\}\{([^{}]*)\}/g, (m, c, t) => { const col = texColor(c); return col ? wrap(`<span style="color:${col}">`, "</span>", t) : t; })
+      .replace(/\\colorbox\{([^{}]*)\}\{([^{}]*)\}/g, (m, c, t) => { const col = texColor(c); return col ? wrap(`<span class="tx-box" style="background:${col}">`, "</span>", t) : t; })
+      .replace(/\{\\color\{([^{}]*)\}\s*([^{}]*)\}/g, (m, c, t) => { const col = texColor(c); return col ? wrap(`<span style="color:${col}">`, "</span>", t) : t; })
+      .replace(/\\textbf\{([^{}]*)\}/g, (m, t) => wrap("<strong>", "</strong>", t))
+      .replace(/\{\\(?:bfseries|bf)\s+([^{}]*)\}/g, (m, t) => wrap("<strong>", "</strong>", t))
+      .replace(/\\(?:textit|emph|textsl)\{([^{}]*)\}/g, (m, t) => wrap("<em>", "</em>", t))
+      .replace(/\{\\(?:itshape|it|em)\s+([^{}]*)\}/g, (m, t) => wrap("<em>", "</em>", t))
+      .replace(/\\underline\{([^{}]*)\}/g, (m, t) => wrap("<u>", "</u>", t))
+      .replace(/\\(?:sout|st)\{([^{}]*)\}/g, (m, t) => wrap("<s>", "</s>", t))
+      .replace(/\\texttt\{([^{}]*)\}/g, (m, t) => wrap("<code>", "</code>", t))
+      .replace(/\\textsc\{([^{}]*)\}/g, (m, t) => wrap('<span class="tx-sc">', "</span>", t))
+      .replace(/\\(?:fbox|framebox)\{([^{}]*)\}/g, (m, t) => wrap('<span class="tx-fbox">', "</span>", t))
+      .replace(/\\(?:textrm|textsf|textnormal|textup|mbox|text|hbox)\{([^{}]*)\}/g, "$1")
+      .replace(/\\textsuperscript\{([^{}]*)\}/g, (m, t) => wrap("<sup>", "</sup>", t))
+      .replace(/\\textsubscript\{([^{}]*)\}/g, (m, t) => wrap("<sub>", "</sub>", t))
+      .replace(/\\href\{(https?:\/\/[^{}\s]*)\}\{([^{}]*)\}/g, (m, u, t) => wrap(`<a href="${esc(u)}" target="_blank" rel="noopener">`, "</a>", t))
+      .replace(/\\url\{(https?:\/\/[^{}\s]*)\}/g, (m, u) => wrap(`<a href="${esc(u)}" target="_blank" rel="noopener">`, "</a>", u))
+      .replace(/\{\\(tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)\s+([^{}]*)\}/g, (m, z, t) => wrap(`<span style="font-size:${SIZES[z]}">`, "</span>", t))
+      .replace(/\\(tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)\{([^{}]*)\}/g, (m, z, t) => wrap(`<span style="font-size:${SIZES[z]}">`, "</span>", t))
+      .replace(/\\(section|subsection|subsubsection|paragraph)\*?\{([^{}]*)\}/g, (m, c, t) => "\n" + ({ section: "## ", subsection: "### ", subsubsection: "### " }[c] || "") + (c === "paragraph" ? wrap("<strong>", "</strong>", t) : t) + "\n")
+      .replace(/\\(?:vspace|hspace|vskip)\*?\{[^{}]*\}/g, (m) => (m.startsWith("\\v") ? "\n\n" : " "));
+    if (s === before) break;
+  }
+  // Grösse ohne Klammern: gilt bis Zeilenende
+  s = s.replace(/\\(tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)\b\s*([^\n]*)/g, (m, z, t) => wrap(`<span style="font-size:${SIZES[z]}">`, "</span>", t))
+    .replace(/\\(?:bfseries|bf)\b\s*([^\n]*)/g, (m, t) => wrap("<strong>", "</strong>", t))
+    .replace(/\\(?:itshape|it)\b\s*([^\n]*)/g, (m, t) => wrap("<em>", "</em>", t));
+  // Tabellen
+  s = s.replace(/\\begin\{tabular\}\{[^{}]*\}([\s\S]*?)\\end\{tabular\}/g, (_, body) => {
+    const rows = body.split(/\\\\/).map((r) => r.replace(/\\hline|\\toprule|\\midrule|\\bottomrule|\\cline\{[^}]*\}/g, "").trim()).filter(Boolean);
+    return "\n" + keep(`<table class="tx-table">${rows.map((r) => `<tr>${r.split("&").map((c) => `<td>${inline(esc(c.trim()))}</td>`).join("")}</tr>`).join("")}</table>`) + "\n";
+  });
+  // Umgebungen center/flushright/quote … als eigene Zeilen-Marken
+  s = s.replace(/\\begin\{(center|flushleft|flushright|quote|quotation)\}/g, (_, e) => `\n\u0002${e}\n`)
+    .replace(/\\end\{(center|flushleft|flushright|quote|quotation)\}/g, (_, e) => `\n\u0002/${e}\n`)
+    .replace(/\\begin\{(?:minipage|document)\}(\{[^{}]*\})?|\\end\{(?:minipage|document)\}/g, "")
+    .replace(/\\(?:hline|hrule|rule\{[^{}]*\}\{[^{}]*\})/g, "\n\u0002hr\n")
+    .replace(/\\\\(\[[^\]]*\])?/g, "\n").replace(/\\(?:newline|par|break)\b\s*/g, "\n");
+  // Unbekannte Befehle sichtbar markieren
+  s = s.replace(/\\([a-zA-Z]+)\*?/g, (m, name) => IGNORE.has(name) ? "" : wrap(`<span class="tex-unknown" title="Unbekannter LaTeX-Befehl">`, "</span>", "\u0007" + name));
+  return s;
+}
+
+// Mini-Markdown mit LaTeX: $...$ inline, $$...$$ abgesetzt, \( \) und \[ \] ebenfalls,
+// dazu gängige LaTeX-Textbefehle (\textbf, center, itemize, tabular, \textcolor …).
 export function md(src) {
-  const math = [];
+  const math = [], tags = [];
   let s = String(src ?? "");
   const keep = (html) => { math.push(html); return `\u0000${math.length - 1}\u0000`; };
+  const tag = (open, close) => { tags.push(open, close); return [`\u0001${tags.length - 2}\u0001`, `\u0001${tags.length - 1}\u0001`]; };
   s = s.replace(/\$\$([\s\S]+?)\$\$/g, (_, m) => keep(tex(m.trim(), true)));
   s = s.replace(/\\\[([\s\S]+?)\\\]/g, (_, m) => keep(tex(m.trim(), true)));
   s = s.replace(/\\\(([\s\S]+?)\\\)/g, (_, m) => keep(tex(m, false)));
+  s = s.replace(/\\begin\{(equation|align|gather|multline)(\*?)\}([\s\S]+?)\\end\{\1\2\}/g, (_, e, st, m) => keep(tex(e === "align" ? `\\begin{aligned}${m}\\end{aligned}` : m.trim(), true)));
   s = s.replace(/(^|[^\\])\$([^\n$]+?)\$/g, (_, pre, m) => pre + keep(tex(m, false)));
-  // LaTeX-Textbefehle ausserhalb von $…$ (z.B. \textbf{Viel Erfolg}) in Markdown übersetzen
-  for (let k = 0; k < 3; k++) {
-    s = s.replace(/\\textbf\{([^{}]*)\}/g, "\u0001B$1\u0001b")
-      .replace(/\\(?:textit|emph)\{([^{}]*)\}/g, "\u0001I$1\u0001i")
-      .replace(/\\underline\{([^{}]*)\}/g, "\u0001U$1\u0001u")
-      .replace(/\\texttt\{([^{}]*)\}/g, "\u0001T$1\u0001t")
-      .replace(/\\(?:textrm|textsf|mbox|text)\{([^{}]*)\}/g, "$1");
-  }
-  s = s.replace(/\\(?:section|subsection)\*?\{([^{}]*)\}/g, (m, t) => (m.includes("subsection") ? "### " : "## ") + t)
-    .replace(/\\begin\{(?:itemize|enumerate)\}|\\end\{(?:itemize|enumerate)\}/g, "")
-    .replace(/^\s*\\item\s*/gm, "- ")
-    .replace(/\\\\(\s*)/g, "\n")
-    .replace(/\\(?:newline|par)\b\s*/g, "\n")
-    .replace(/\\(?:quad|qquad)\b/g, " ")
-    .replace(/\\%/g, "%").replace(/\\&/g, "&");
+  s = latexText(s, tag, keep)
+    .replace(/\n*(\u0002[^\n]*)\n*/g, "\n$1\n")   // keine Leerzeilen um center/hr …
+    .replace(/\n{3,}/g, "\n\n").replace(/^\s*\n|\n\s*$/g, "");
   s = esc(s).replace(/\\\$/g, "$");
 
   const lines = s.split("\n");
@@ -54,7 +115,13 @@ export function md(src) {
   for (const raw of lines) {
     const line = raw.trimEnd();
     let m;
-    if ((m = line.match(/^\s*[-*•]\s+(.*)$/))) {
+    if ((m = line.match(/^\s*\u0000(\d+)\u0000\s*$/)) && /^<table/.test(math[+m[1]])) {
+      closeList(); out.push(math[+m[1]]);
+    } else if ((m = line.match(/^\s*\u0002(\/?)(center|flushleft|flushright|quote|quotation|hr)\s*$/))) {
+      closeList();
+      if (m[2] === "hr") out.push("<hr>");
+      else out.push(m[1] ? "</div>" : `<div class="${ENVS[m[2]]}">`);
+    } else if ((m = line.match(/^\s*[-*•]\s+(.*)$/))) {
       if (list !== "ul") { closeList(); out.push("<ul>"); list = "ul"; }
       out.push(`<li>${inline(m[1])}</li>`);
     } else if ((m = line.match(/^\s*(\d+)[.)]\s+(.*)$/))) {
@@ -70,8 +137,18 @@ export function md(src) {
     }
   }
   closeList();
-  const TAGS = { B: "<strong>", b: "</strong>", I: "<em>", i: "</em>", U: "<u>", u: "</u>", T: "<code>", t: "</code>" };
-  return out.join("").replace(/\u0001([BbIiUuTt])/g, (_, k) => TAGS[k]).replace(/\u0000(\d+)\u0000/g, (_, i) => math[+i]);
+  let html = out.join("").replace(/(<div class="gap"><\/div>)+/g, '<div class="gap"></div>');
+  for (let k = 0; k < 3 && /[\u0000\u0001]/.test(html); k++) {
+    html = html.replace(/\u0001(\d+)\u0001/g, (_, i) => tags[+i]).replace(/\u0000(\d+)\u0000/g, (_, i) => math[+i]);
+  }
+  return html.replace(/\u0005/g, "{").replace(/\u0006/g, "}").replace(/\u0007/g, "\\").replace(/\u0008/g, "&amp;");
+}
+
+// Für den Editor: welche Befehle konnten nicht dargestellt werden?
+export function texProblems(el) {
+  const unknown = [...new Set([...el.querySelectorAll(".tex-unknown")].map((x) => x.textContent))];
+  const errs = [...el.querySelectorAll(".katex-error, .tex-err")].map((x) => x.getAttribute("title") || x.textContent).slice(0, 3);
+  return { unknown, errs };
 }
 
 // ---------- Sicherer Formel-Parser für Funktionsgraphen ----------
