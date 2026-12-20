@@ -1,5 +1,5 @@
 import { store } from "./store.js";
-import { esc, md, drawChart, fmtTime, tally, resultsHTML, compileExpr, texProblems } from "./render.js";
+import { esc, md, drawChart, fmtTime, tally, resultsHTML, compileExpr, texProblems, parseFnLines, legendHTML, fnLetter, fnLabel, color } from "./render.js";
 import { uid } from "./adapters/common.js";
 import { stickerImg, pickSticker, embedHTML, makeGroups, BACKGROUNDS, applyBackground, shrinkImage, FOLDER_COLORS, folderIcon } from "./features.js";
 
@@ -329,7 +329,7 @@ function blockHTML(b, role, code) {
         ${role === "student" && items.length ? `<div class="progress"><div style="width:${(100 * n / items.length).toFixed(0)}%"></div></div><div class="muted small">${n} von ${items.length} erledigt${n === items.length ? " 🎉" : ""}</div>` : ""}
         ${T ? `<p class="muted small">SuS haken auf ihrem eigenen Gerät ab.</p>` : ""}`;
     }
-    case "chart": return `${b.title ? `<div class="tasktitle">${esc(b.title)}</div>` : ""}<div class="chartbox"><canvas></canvas></div>`;
+    case "chart": return `${b.title ? `<div class="tasktitle">${esc(b.title)}</div>` : ""}${b.kind === "function" ? `<div class="chartlegend"></div>` : ""}<div class="chartbox"><canvas></canvas></div>`;
     case "groups": {
       // Namen: bei der LP aus dem Gerätespeicher; an SuS nur, wenn ausdrücklich freigegeben
       const local = T ? ls.get(`kb:groupres:${code}:${b.id}`, null) : null;
@@ -358,7 +358,7 @@ function blockHTML(b, role, code) {
         if (!b.open) body += `<p class="pill">${mine ? "Abstimmung beendet. Deine Antwort ist gespeichert." : "Abstimmung ist geschlossen."}</p>`;
         if (b.kind === "single" || b.kind === "multi") {
           const sel = new Set(mine?.ids || []);
-          body += `<div class="options">${(b.options || []).map((o) => `<button class="opt ${sel.has(o.id) ? "sel" : ""} ${b.showCorrect && b.correct?.includes(o.id) ? "correct" : ""}" data-opt="${o.id}" ${b.open ? "" : "disabled"}><span class="md">${md(o.text)}</span></button>`).join("")}</div>
+          body += `<div class="options ${hasGraphs(b) ? "graphopts" : ""}">${(b.options || []).map((o, k) => `<button class="opt ${sel.has(o.id) ? "sel" : ""} ${b.showCorrect && b.correct?.includes(o.id) ? "correct" : ""}" data-opt="${o.id}" ${b.open ? "" : "disabled"}>${optInner(b, o, k)}</button>`).join("")}</div>
           ${b.open ? `<button class="btn primary" data-act="vote">${mine ? "Antwort ändern" : "Abschicken"}</button>${b.kind === "multi" ? ` <span class="muted small">Mehrfachauswahl möglich</span>` : ""}` : ""}`;
         } else if (b.kind === "scale") {
           body += `<div class="scale">${range(+b.min || 1, +b.max || 5).map((v) => `<button class="opt ${mine?.value === v ? "sel" : ""}" data-scale="${v}" ${b.open ? "" : "disabled"}>${v}</button>`).join("")}</div>
@@ -372,6 +372,7 @@ function blockHTML(b, role, code) {
         if (mine && b.open) body += `<p class="muted small">✓ Antwort gesendet</p>`;
         body += `<div class="results" ${b.reveal ? "" : "hidden"}></div>`;
       } else {
+        if (hasGraphs(b)) body += `<div class="options graphopts preview">${(b.options || []).map((o, k) => `<div class="opt ${b.showCorrect && b.correct?.includes(o.id) ? "correct" : ""}">${optInner(b, o, k)}</div>`).join("")}</div>`;
         body += `<div class="row wrap-row pollctl">
           <span class="pill ${b.open ? "on" : ""}">${b.open ? "● offen" : "geschlossen"}</span>
           <button class="btn ${b.open ? "" : "primary"}" data-act="popen">${b.open ? "Schliessen" : "Öffnen"}</button>
@@ -385,6 +386,27 @@ function blockHTML(b, role, code) {
   }
   return "";
 }
+const hasGraphs = (b) => (b.kind === "single" || b.kind === "multi") && (b.options || []).some((o) => (o.fn || "").trim());
+const optInner = (b, o, k) => `${o.fn && o.fn.trim() ? `<div class="minichart"><canvas data-mini="${k}"></canvas></div>` : ""}<span class="md">${o.text ? md(o.text) : (o.fn ? `<b>${fnLetter(k)}</b>` : "")}</span>`;
+// Mini-Graphen einer Umfrage zeichnen, alle mit derselben y-Skala (sonst verrät die Skala die Lösung)
+function drawMinis(el, b) {
+  const xmin = b.gxmin === "" || b.gxmin == null || isNaN(+b.gxmin) ? -5 : +b.gxmin, xmax = b.gxmax === "" || b.gxmax == null || isNaN(+b.gxmax) ? 5 : +b.gxmax;
+  let ymin = b.gymin === "" || b.gymin == null || isNaN(+b.gymin) ? null : +b.gymin, ymax = b.gymax === "" || b.gymax == null || isNaN(+b.gymax) ? null : +b.gymax;
+  if (ymin == null || ymax == null) {
+    let lo = Infinity, hi = -Infinity;
+    (b.options || []).forEach((o) => parseFnLines(o.fn).forEach((fn) => { if (!fn.f) return; for (let j = 0; j <= 100; j++) { const y = fn.f(xmin + (xmax - xmin) * j / 100); if (isFinite(y) && Math.abs(y) < 1e6) { lo = Math.min(lo, y); hi = Math.max(hi, y); } } }));
+    if (lo === Infinity) { lo = -1; hi = 1; }
+    if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+    const raw = (hi - lo) / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((x) => x >= raw);
+    if (ymin == null) ymin = Math.floor(lo / step - 0.05) * step; if (ymax == null) ymax = Math.ceil(hi / step + 0.05) * step;
+  }
+  $$("canvas[data-mini]", el).forEach((c) => {
+    const o = b.options[+c.dataset.mini]; if (!o) return;
+    drawChart(c, { kind: "function", functions: o.fn, xmin, xmax, ymin, ymax }, { mini: true });
+  });
+}
+const localOff = {};
 const safeURL = (u) => /^https?:\/\//i.test(u || "") ? u : "#";
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 const range = (a, b) => { const r = []; for (let i = a; i <= b && r.length < 11; i++) r.push(i); return r; };
@@ -478,7 +500,23 @@ function renderBlocks(container, board, role, code, opts = {}) {
 }
 
 function hydrate(el, b, role, code, opts) {
-  if (b.type === "chart") requestAnimationFrame(() => { const c = $("canvas", el); if (c) drawChart(c, b); });
+  if (b.type === "chart") requestAnimationFrame(() => {
+    const c = $("canvas", el); if (!c) return;
+    const key = `${code}:${b.id}`;
+    const offSet = () => new Set([...(b.off || []), ...(role === "student" ? localOff[key] || [] : [])]);
+    const paint = () => {
+      const off = offSet(); drawChart(c, b, { off });
+      const lg = $(".chartlegend", el); if (!lg) return;
+      lg.innerHTML = legendHTML(b, off, role);
+      $$("[data-fn]", lg).forEach((x) => x.onclick = () => {
+        const k = +x.dataset.fn;
+        if (role !== "student" && opts.update) opts.update(b.id, (y) => { const s = new Set(y.off || []); s.has(k) ? s.delete(k) : s.add(k); y.off = [...s].sort((p, q) => p - q); }, true);
+        else { const s = new Set(localOff[key] || []); s.has(k) ? s.delete(k) : s.add(k); localOff[key] = [...s]; paint(); }
+      });
+    };
+    paint();
+  });
+  if (b.type === "poll" && hasGraphs(b)) requestAnimationFrame(() => drawMinis(el, b));
   if (b.type === "poll" && opts.votes) updateResults(el, b, opts.votes());
   if (role === "student") {
     if (b.type === "todo") $$("[data-todo]", el).forEach((cb) => cb.onchange = () => {
@@ -811,6 +849,12 @@ const help = `<details class="help small"><summary>LaTeX-Hilfe</summary>
   <code>\\sqrt{x}</code> <code>\\int_0^1</code> <code>\\sum_{i=1}^n</code> <code>\\vec{v}</code> <code>\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}</code> ·
   Chemie: <code>$\\ce{H2O}$</code> · Zentriert: <code>\\begin{center}…\\end{center}</code> · Farbe: <code>\\textcolor{red}{…}</code> · Grösse: <code>{\\Large …}</code> · Text: <code>\\textbf{fett}</code> oder <code>**fett**</code>, <code>\\textit{kursiv}</code> oder <code>*kursiv*</code>, <code>- Liste</code>, <code>## Titel</code></p></details>`;
 
+function showFnPreview(ed, b) {
+  const box = $(".fnpreview", ed); if (!box) return;
+  box.innerHTML = parseFnLines(b.functions).map((fn) => fn.f
+    ? `<span class="lg"><i style="background:${color(fn.k)}"></i>${fnLabel(fn, "formula")}</span>`
+    : `<span class="fnerr">⚠ „${esc(fn.src)}“: ${esc(fn.error)}</span>`).join("");
+}
 function editorForm(b, code) {
   const f = (label, field, val, attrs = "") => `<label class="fld"><span>${label}</span><input data-f="${field}" value="${esc(val ?? "")}" ${attrs}></label>`;
   const ta = (label, field, val, rows = 4) => `<label class="fld"><span>${label}</span><textarea data-f="${field}" rows="${rows}" spellcheck="true">${esc(val ?? "")}</textarea></label>`;
@@ -856,8 +900,11 @@ function editorForm(b, code) {
     }
     case "chart": return `<div class="row wrap-row"><label class="fld"><span>Art</span><select data-f="kind">
         ${[["function", "Funktionsgraph"], ["bar", "Balken"], ["line", "Linie"], ["pie", "Kreis"], ["doughnut", "Ring"], ["scatter", "Punktwolke"]].map(([v, l]) => `<option value="${v}" ${b.kind === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>${f("Titel", "title", b.title)}</div>
-      ${b.kind === "function" ? `${ta("Funktionen, eine pro Zeile (z.B. x^2, sin(x), 2x+1, sqrt(x), e^x, ln(x))", "functions", b.functions, 3)}
-        <div class="row wrap-row">${f("x von", "xmin", b.xmin, 'type="number" class="num"')}${f("x bis", "xmax", b.xmax, 'type="number" class="num"')}${f("y von (leer=auto)", "ymin", b.ymin, 'type="number" class="num"')}${f("y bis", "ymax", b.ymax, 'type="number" class="num"')}</div><div class="fnerr small"></div>`
+      ${b.kind === "function" ? `${ta("Funktionen, eine pro Zeile. Mit Namen: „A: -10“ oder „v(t) = -10t“ (z.B. 1/2*10*x^2, sin(x), sqrt(x), e^x)", "functions", b.functions, 4)}
+        <div class="fnpreview small"></div>
+        <label class="fld"><span>Legende</span><select data-f="legend">${[["formula", "Formeln anzeigen"], ["name", "Nur Namen (A, B, C …), Formeln verborgen"], ["none", "Keine Legende"]].map(([v, l]) => `<option value="${v}" ${(b.legend || "formula") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+        <p class="muted small">Tipp: In der Legende auf eine Funktion klicken blendet sie für alle aus oder wieder ein.</p>
+        <div class="row wrap-row">${f("x von", "xmin", b.xmin, 'type="number" class="num"')}${f("x bis", "xmax", b.xmax, 'type="number" class="num"')}${f("y von (leer=auto)", "ymin", b.ymin, 'type="number" class="num"')}${f("y bis", "ymax", b.ymax, 'type="number" class="num"')}</div>`
       : `${f(b.kind === "scatter" ? "x-Werte, mit ; getrennt" : "Beschriftungen, mit ; getrennt", "labels", b.labels)}
         ${ta("Datenreihen, eine pro Zeile: Name: 3; 5; 2", "values", b.values, 3)}`}
       <div class="row wrap-row">${f("x-Achse", "xlabel", b.xlabel)}${f("y-Achse", "ylabel", b.ylabel)}</div>`;
@@ -865,8 +912,11 @@ function editorForm(b, code) {
       <label class="fld"><span>Art</span><select data-f="kind">
         ${[["single", "Einfachauswahl"], ["multi", "Mehrfachauswahl"], ["scale", "Skala (z.B. 1–5)"], ["text", "Freitext / Wortwolke"]].map(([v, l]) => `<option value="${v}" ${b.kind === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       ${b.kind === "single" || b.kind === "multi" ? `<div class="fld"><span>Antworten (✓ = richtig, optional)</span>
-        ${(b.options || []).map((o) => `<div class="row optrow"><input type="checkbox" data-correct="${o.id}" ${b.correct?.includes(o.id) ? "checked" : ""} title="richtig"><input data-option="${o.id}" value="${esc(o.text)}"><button class="icon danger" data-delopt="${o.id}">✕</button></div>`).join("")}
-        <button class="btn ghost" data-addopt>+ Antwort</button></div>` : ""}
+        ${(b.options || []).map((o) => `<div class="row optrow"><input type="checkbox" data-correct="${o.id}" ${b.correct?.includes(o.id) ? "checked" : ""} title="richtig"><input data-option="${o.id}" value="${esc(o.text)}" placeholder="Antwort (LaTeX möglich)"><input class="optfn" data-optfn="${o.id}" value="${esc(o.fn || "")}" placeholder="📈 Graph, z.B. -10x (optional)"><button class="icon danger" data-delopt="${o.id}">✕</button></div>`).join("")}
+        <button class="btn ghost" data-addopt>+ Antwort</button></div>
+        <details class="fld" ${hasGraphs(b) ? "open" : ""}><summary>📈 Graphen in den Antworten: Bereich</summary>
+          <p class="muted small">Steht bei einer Antwort eine Formel im Feld 📈, sehen die SuS statt nur Text einen kleinen Graphen. Alle Graphen bekommen dieselbe Skala. Die Formel selbst wird den SuS nicht angezeigt.</p>
+          <div class="row wrap-row">${f("x von", "gxmin", b.gxmin ?? -5, 'type="number" class="num"')}${f("x bis", "gxmax", b.gxmax ?? 5, 'type="number" class="num"')}${f("y von (leer=auto)", "gymin", b.gymin, 'type="number" class="num"')}${f("y bis", "gymax", b.gymax, 'type="number" class="num"')}</div></details>` : ""}
       ${b.kind === "scale" ? `<div class="row wrap-row">${f("von", "min", b.min, 'type="number" class="num"')}${f("bis", "max", b.max, 'type="number" class="num"')}</div>` : ""}
       ${b.kind === "text" ? `<label class="fld small-fld"><span>Wörter pro Person</span><select data-f="perPerson">${[1, 2, 3, 5].map((v) => `<option ${(+b.perPerson || 1) === v ? "selected" : ""}>${v}</option>`).join("")}</select></label>
         <p class="muted small">Gleiche Wörter werden zusammengezählt und grösser dargestellt (Gross-/Kleinschreibung egal).</p>` : ""}
@@ -895,8 +945,7 @@ function wireEditor(el, b, code, changed) {
       }
       else b[k] = v;
       if (b.type === "chart" && b.kind === "function") {
-        const errs = String(b.functions).split(/[;\n]/).filter((s) => s.trim()).map((s) => { try { compileExpr(s); return null; } catch (e) { return `„${s.trim()}“: ${e.message}`; } }).filter(Boolean);
-        const box = $(".fnerr", ed); if (box) box.textContent = errs.join(" · ");
+        showFnPreview(ed, b);
       }
       if (k === "kind" || k === "mode") { // Formular umbauen
         ed.innerHTML = editorForm(b, code); wireEditor(el, b, code, changed);
@@ -906,6 +955,8 @@ function wireEditor(el, b, code, changed) {
   });
   const rebuild = () => { ed.innerHTML = editorForm(b, code); wireEditor(el, b, code, changed); changed(); };
   $$("[data-option]", ed).forEach((inp) => inp.oninput = () => { b.options.find((o) => o.id === inp.dataset.option).text = inp.value; changed(); });
+  $$("[data-optfn]", ed).forEach((inp) => inp.oninput = () => { const o = b.options.find((x) => x.id === inp.dataset.optfn); o.fn = inp.value; changed(); });
+  if (b.type === "chart" && b.kind === "function") showFnPreview(ed, b);
   $$("[data-correct]", ed).forEach((cb) => cb.onchange = () => {
     const s = new Set(b.correct || []); cb.checked ? s.add(cb.dataset.correct) : s.delete(cb.dataset.correct); b.correct = [...s]; changed();
   });

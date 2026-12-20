@@ -160,43 +160,56 @@ const FN = {
 };
 const CONST = { pi: Math.PI, e: Math.E };
 
-export function compileExpr(src) {
-  const s = String(src).replace(/\s+/g, "").replace(/·/g, "*").replace(/,/g, ".").replace(/π/g, "pi")
+// Formel-Parser: liefert eine Funktion f(x) mit f.tex = schöne LaTeX-Darstellung.
+const TEXFN = { sin: "\\sin", cos: "\\cos", tan: "\\tan", asin: "\\arcsin", acos: "\\arccos", atan: "\\arctan", arcsin: "\\arcsin",
+  arccos: "\\arccos", arctan: "\\arctan", sinh: "\\sinh", cosh: "\\cosh", tanh: "\\tanh", ln: "\\ln", log: "\\log", lg: "\\lg",
+  floor: "\\operatorname{floor}", ceil: "\\operatorname{ceil}", round: "\\operatorname{round}", sign: "\\operatorname{sgn}" };
+const texNum = (m) => m.replace(/e([+-]?\d+)$/i, "\\cdot 10^{$1}").replace(".", "{,}");
+export function compileExpr(src, v = "x") {
+  v = String(v || "x").toLowerCase();
+  const s = String(src).replace(/\s+/g, "").replace(/·|⋅/g, "*").replace(/,/g, ".").replace(/π/g, "pi")
     .replace(/^(f\(x\)|y)=/i, "");
   let i = 0;
   const peek = () => s[i];
   const err = (msg) => { throw new Error(msg + " bei Position " + (i + 1)); };
+  const N = (f, t, extra = {}) => ({ f, t, ...extra });
+  const strip = (n) => (n.inner ? n.inner.t : n.t);
   function number() {
     const m = s.slice(i).match(/^\d*\.?\d+(e[+-]?\d+)?/i);
-    if (!m) err("Zahl erwartet"); i += m[0].length; const v = parseFloat(m[0]); return () => v;
+    if (!m) err("Zahl erwartet"); i += m[0].length; const val = parseFloat(m[0]); return N(() => val, texNum(m[0]), { num: true });
   }
   function primary() {
     const c = peek();
-    if (c === "(") { i++; const e = expr(); if (peek() !== ")") err(") fehlt"); i++; return e; }
-    if (c === "|") { i++; const e = expr(); if (peek() !== "|") err("| fehlt"); i++; return (x) => Math.abs(e(x)); }
+    if (c === "(") { i++; const e = expr(); if (peek() !== ")") err(") fehlt"); i++; return N(e.f, `\\left(${e.t}\\right)`, { inner: e }); }
+    if (c === "|") { i++; const e = expr(); if (peek() !== "|") err("| fehlt"); i++; return N((x) => Math.abs(e.f(x)), `\\left|${e.t}\\right|`); }
     if (/[\d.]/.test(c || "")) return number();
     const m = s.slice(i).match(/^[a-zA-Z]+/);
     if (!m) err("Unerwartetes Zeichen");
-    let name = m[0].toLowerCase();
-    // längsten bekannten Namen am Anfang nehmen (z.B. "xsin" -> x * sin)
-    if (name === "x") { i++; return (x) => x; }
-    const known = [...Object.keys(FN), ...Object.keys(CONST), "x"].sort((a, b) => b.length - a.length)
-      .find((k) => name.startsWith(k));
+    const name = m[0].toLowerCase();
+    if (name[0] === v && !Object.keys(FN).some((k) => name.startsWith(k))) { i++; return N((x) => x, v); }
+    const known = [...Object.keys(FN), ...Object.keys(CONST)].sort((a, b) => b.length - a.length).find((k) => name.startsWith(k));
     if (!known) err(`Unbekannt: "${m[0]}"`);
     i += known.length;
-    if (known === "x") return (x) => x;
-    if (known in CONST) { const v = CONST[known]; return () => v; }
+    if (known in CONST) { const val = CONST[known]; return N(() => val, known === "pi" ? "\\pi" : "\\mathrm{e}"); }
     const f = FN[known];
     const arg = peek() === "-" ? unary() : primary();
-    return (x) => f(arg(x));
+    if (known === "sqrt") return N((x) => f(arg.f(x)), `\\sqrt{${strip(arg)}}`);
+    if (known === "abs") return N((x) => f(arg.f(x)), `\\left|${strip(arg)}\\right|`);
+    if (known === "exp") return N((x) => f(arg.f(x)), `\\mathrm{e}^{${strip(arg)}}`);
+    const at = arg.inner || arg.num || arg.t.length === 1 ? (arg.inner ? arg.t : `${arg.t}`) : `\\left(${arg.t}\\right)`;
+    return N((x) => f(arg.f(x)), `${TEXFN[known]}${arg.inner ? "" : " "}${at}`, { fn: true });
   }
   function power() {
     const base = primary();
-    if (peek() === "^") { i++; const ex = unary(); return (x) => Math.pow(base(x), ex(x)); }
+    if (peek() === "^") {
+      i++; const ex = unary();
+      const bt = base.fn ? `\\left(${base.t}\\right)` : base.t;
+      return N((x) => Math.pow(base.f(x), ex.f(x)), `${bt}^{${strip(ex)}}`);
+    }
     return base;
   }
   function unary() {
-    if (peek() === "-") { i++; const u = unary(); return (x) => -u(x); }
+    if (peek() === "-") { i++; const u = unary(); return N((x) => -u.f(x), `-${u.t}`, { neg: true }); }
     if (peek() === "+") { i++; return unary(); }
     return power();
   }
@@ -204,30 +217,63 @@ export function compileExpr(src) {
     let l = unary();
     for (;;) {
       const c = peek();
-      if (c === "*" || c === "/") { i++; const r = unary(); const a = l; l = c === "*" ? (x) => a(x) * r(x) : (x) => a(x) / r(x); }
-      else if (c && /[a-zA-Z(\d.]/.test(c)) { const r = unary(); const a = l; l = (x) => a(x) * r(x); }
-      else return l;
+      if (c === "*" || c === "/") {
+        i++; const r = unary(); const a = l;
+        l = c === "*" ? N((x) => a.f(x) * r.f(x), `${a.t} \\cdot ${r.neg ? `\\left(${r.t}\\right)` : r.t}`)
+          : N((x) => a.f(x) / r.f(x), `\\frac{${strip(a)}}{${strip(r)}}`);
+      } else if (c && /[a-zA-Z(\d.]/.test(c)) {
+        const r = unary(); const a = l;
+        const sep = /^\d/.test(r.t) || r.num ? " \\cdot " : /^\\[a-zA-Z]/.test(r.t) ? " " : "";
+        l = N((x) => a.f(x) * r.f(x), `${a.t}${sep}${r.t}`);
+      } else return l;
     }
   }
   function expr() {
     let l = term();
     while (peek() === "+" || peek() === "-") {
       const c = s[i++]; const r = term(); const a = l;
-      l = c === "+" ? (x) => a(x) + r(x) : (x) => a(x) - r(x);
+      l = c === "+" ? N((x) => a.f(x) + r.f(x), `${a.t} ${r.neg ? "" : "+ "}${r.t}`) : N((x) => a.f(x) - r.f(x), `${a.t} - ${r.neg ? `\\left(${r.t}\\right)` : r.t}`);
     }
     return l;
   }
   if (!s) throw new Error("Leere Formel");
-  const f = expr();
+  const root = expr();
   if (i < s.length) err("Unerwartetes Zeichen");
-  return f;
+  const f = root.f; f.tex = root.t; return f;
+}
+
+// Zeilen „A: -10“, „v(t) = -10t“ oder einfach „x^2“ zerlegen
+export function parseFnLines(text) {
+  return String(text || "").split(/[;\n]/).map((l) => l.trim()).filter(Boolean).map((line, k) => {
+    let name = "", v = "x", src = line, m;
+    if ((m = line.match(/^([A-Za-zÄÖÜäöü][\w']{0,5})\s*\(\s*([a-zA-Z])\s*\)\s*=\s*(.+)$/))) { name = m[1]; v = m[2]; src = m[3]; }
+    else if ((m = line.match(/^([^:=]{1,12}):\s*(.+)$/))) { name = m[1].trim(); src = m[2]; }
+    let f = null, error = "";
+    try { f = compileExpr(src, v); } catch (e) { error = e.message; }
+    if (f && v !== "x" && !/[a-z]/i.test(src.replace(new RegExp(v, "g"), ""))) { /* ok */ }
+    return { k, name, v, src, f, error, call: m && line.includes("(") && line.includes("=") };
+  });
+}
+export const fnLetter = (k) => String.fromCharCode(65 + (k % 26));
+export function fnLabel(fn, mode) {
+  if (mode === "name") return esc(fn.name || fnLetter(fn.k));
+  if (!fn.f) return esc(fn.src);
+  const lhs = fn.name ? (fn.call ? `${fn.name}(${fn.v})` : fn.name) : "";
+  return tex(`${lhs ? lhs + " = " : ""}${fn.f.tex}`, false);
+}
+export function legendHTML(b, off, role) {
+  if (b.legend === "none") return "";
+  return parseFnLines(b.functions).map((fn) => {
+    if (role === "student" && (b.off || []).includes(fn.k)) return "";
+    return `<button class="lg ${off.has(fn.k) ? "off" : ""}" data-fn="${fn.k}" title="${role === "student" ? "Ein-/ausblenden (nur bei dir)" : "Für alle ein-/ausblenden"}"><i style="background:${color(fn.k)}"></i>${fnLabel(fn, b.legend)}</button>`;
+  }).join("");
 }
 
 const PALETTE = ["#2563eb", "#e11d48", "#16a34a", "#d97706", "#7c3aed", "#0891b2", "#db2777", "#65a30d"];
 export const color = (i) => PALETTE[i % PALETTE.length];
 
 const charts = new WeakMap();
-export function drawChart(canvas, b) {
+export function drawChart(canvas, b, opts = {}) {
   if (!window.Chart) return;
   const old = charts.get(canvas); if (old) old.destroy();
   const css = getComputedStyle(document.documentElement);
@@ -237,22 +283,30 @@ export function drawChart(canvas, b) {
   const nums = (t) => String(t || "").split(/[;\n]/).map((v) => parseFloat(v.replace(",", "."))).filter((v) => !isNaN(v));
   const list = (t) => String(t || "").split(/[;\n]/).map((v) => v.trim()).filter(Boolean);
   if (b.kind === "function") {
-    const xmin = +b.xmin || -5, xmax = +b.xmax || 5;
-    const fns = list(b.functions);
-    const datasets = fns.map((src, k) => {
-      let f; try { f = compileExpr(src); } catch { return null; }
-      const pts = []; const N = 400;
+    const mini = !!opts.mini, off = opts.off || new Set(b.off || []);
+    const xmin = b.xmin === "" || b.xmin == null || isNaN(+b.xmin) ? -5 : +b.xmin;
+    const xmax = b.xmax === "" || b.xmax == null || isNaN(+b.xmax) ? 5 : +b.xmax;
+    const fns = parseFnLines(b.functions);
+    const datasets = fns.filter((fn) => fn.f).map((fn) => {
+      const pts = []; const N = mini ? 160 : 400;
       for (let j = 0; j <= N; j++) {
-        const x = xmin + (xmax - xmin) * j / N; const y = f(x);
+        const x = xmin + (xmax - xmin) * j / N; const y = fn.f(x);
         pts.push({ x, y: isFinite(y) && Math.abs(y) < 1e6 ? y : null });
       }
-      return { label: src, data: pts, borderColor: color(k), backgroundColor: color(k), borderWidth: 2.5, pointRadius: 0, tension: 0, spanGaps: false };
-    }).filter(Boolean);
-    const scale = (min, max, title) => ({ type: "linear", min, max, title: { display: !!title, text: title, color: fg },
-      grid: { color: (c) => (c.tick && c.tick.value === 0 ? fg : grid) }, ticks: { color: fg } });
+      const c = opts.color || color(fn.k);
+      return { label: fn.name || fn.src, data: pts, borderColor: c, backgroundColor: c, borderWidth: mini ? 3 : 2.5, pointRadius: 0, tension: 0, spanGaps: false, hidden: off.has(fn.k) };
+    });
+    const v = fns[0]?.v || "x";
+    const mathFont = { family: "KaTeX_Math, 'Times New Roman', serif", size: mini ? 13 : 18 };
+    const numFont = { family: "KaTeX_Main, 'Times New Roman', serif", size: mini ? 11 : 15 };
+    const ticks = { color: fg, font: numFont, maxTicksLimit: mini ? 5 : 11 };
+    const scale = (min, max, title) => ({ type: "linear", min, max, title: { display: !mini && !!title, text: title, color: fg, font: mathFont },
+      grid: { color: (c) => (c.tick && c.tick.value === 0 ? fg : grid) }, ticks });
+    const num = (x) => (x === "" || x == null || isNaN(+x) ? undefined : +x);
     cfg = { type: "line", data: { datasets }, options: { animation: false, maintainAspectRatio: false, parsing: false,
-      scales: { x: scale(xmin, xmax, b.xlabel || "x"), y: scale(b.ymin === "" || b.ymin == null ? undefined : +b.ymin, b.ymax === "" || b.ymax == null ? undefined : +b.ymax, b.ylabel || "y") },
-      plugins: { legend: { labels: { color: fg } }, tooltip: { enabled: true } } } };
+      scales: { x: scale(xmin, xmax, b.xlabel || v), y: scale(num(b.ymin), num(b.ymax), b.ylabel || (fns[0]?.call ? `${fns[0].name}(${v})` : "y")) },
+      plugins: { legend: { display: false }, tooltip: { enabled: !mini } } } };
+    if (document.fonts && !opts.fontsReady) document.fonts.load("16px KaTeX_Math").then(() => { if (charts.get(canvas)) drawChart(canvas, b, { ...opts, fontsReady: true }); }).catch(() => {});
   } else {
     const labels = list(b.labels);
     const series = String(b.values || "").split("\n").filter((l) => l.trim()).map((line, k) => {

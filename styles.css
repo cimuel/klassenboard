@@ -370,3 +370,21 @@ main.fit { padding-top: .6em; padding-bottom: .6em; }
 #search { flex: 1; }
 @media (max-width: 760px) { .folder { padding-left: .7em; } }
 .orderbtns { display: inline-flex; gap: .1em; }
+
+/* Funktionsgraphen: Legende mit LaTeX, Ausblenden, Graphen in Antworten */
+.chartlegend { display: flex; flex-wrap: wrap; justify-content: center; gap: .3em .6em; margin: .2em 0 .4em; }
+.lg { display: inline-flex; align-items: center; gap: .45em; border: 1px solid var(--line); background: var(--card); color: var(--fg); border-radius: 999px; padding: .25em .8em; cursor: pointer; font-size: 1.05em; }
+.lg i { width: 1.6em; height: .3em; border-radius: 2px; flex: none; }
+.lg.off { opacity: .4; }
+.lg.off .katex, .lg.off span { text-decoration: line-through; }
+.lg:hover { border-color: var(--accent); }
+.fnpreview { display: flex; flex-wrap: wrap; gap: .4em; margin: -.3em 0 .6em; }
+.fnpreview .lg { cursor: default; }
+.fnerr { color: #dc2626; }
+.optfn { max-width: 14em; font-family: ui-monospace, monospace; font-size: .9em; }
+.options.graphopts { grid-template-columns: repeat(auto-fill, minmax(min(14em, calc(50% - .5em)), 1fr)); }
+.graphopts .opt { display: flex; flex-direction: column; align-items: stretch; gap: .3em; padding: .5em; }
+.graphopts .opt > .md { text-align: center; }
+.minichart { position: relative; height: 9.5em; pointer-events: none; }
+.options.preview .opt { cursor: default; }
+.present .minichart { height: calc(var(--avail, 60vh) * .22); min-height: 7em; }
