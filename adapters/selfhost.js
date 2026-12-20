@@ -38,6 +38,9 @@ export function createSelfhost(base) {
     teacherAuth: null,
     keys,
     async ready() {},
+    // Ordner usw. der LP (nur auf diesem Gerät)
+    async getPrefs() { try { return JSON.parse(localStorage.getItem("kb:prefs")) || {}; } catch { return {}; } },
+    async savePrefs(p) { localStorage.setItem("kb:prefs", JSON.stringify(p)); },
     async listMyBoards() { return keys.all().map(({ code, title }) => ({ code, title })); },
     canEdit: async (code) => !!keys.token(code),
     async createBoard(data) {

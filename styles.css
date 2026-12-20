@@ -192,3 +192,72 @@ body.present { font-size: clamp(16px, 1.35vw, 26px); }
   .livebar .btn { order: 2; }
   .joininfo .small { display: none; }
 }
+
+/* ---------- Sticker ---------- */
+.sticker { width: 2.4em; height: 2.4em; flex: none; object-fit: contain; }
+.title-sticker { width: 1.8em; height: 1.8em; vertical-align: middle; margin-right: .35em; }
+.todo li label { align-items: center; }
+.todo li label .md { flex: 1; }
+.todo input { order: 3; margin-top: 0; width: 1.6em; height: 1.6em; }
+.stickerpick { width: 2.8em; height: 2.8em; flex: none; border: 2px dashed var(--line); border-radius: 10px; background: var(--card); cursor: pointer; font-size: 1.1em; color: var(--muted); display: grid; place-items: center; padding: 0; }
+.stickerpick .sticker { width: 2.2em; height: 2.2em; }
+.stickerbox { max-width: 620px; text-align: left; }
+.stickergrid { display: flex; flex-wrap: wrap; gap: .25em; max-height: 55vh; overflow-y: auto; padding: .2em; }
+.stickercat { flex-basis: 100%; font-size: .8em; font-weight: 700; color: var(--muted); text-transform: uppercase; margin-top: .6em; }
+.stickerbtn { width: 3.4em; height: 3.4em; border: 2px solid transparent; border-radius: 10px; background: var(--bg); cursor: pointer; padding: .2em; }
+.stickerbtn img { width: 100%; height: 100%; }
+.stickerbtn:hover, .stickerbtn.sel { border-color: var(--accent); }
+
+/* ---------- Link, Einbetten ---------- */
+.linkcard { display: flex; gap: .9em; align-items: center; text-decoration: none; color: var(--fg); padding: .3em; border-radius: 10px; }
+.linkcard:hover b { color: var(--accent); text-decoration: underline; }
+.linkcard > span:last-child { display: grid; gap: .15em; }
+.linkcard .md p { margin: 0; }
+.embed iframe { width: 100%; border: 0; border-radius: 10px; background: #000; display: block; }
+.embed:not(.video) iframe { background: #fff; }
+.embed.video { position: relative; aspect-ratio: 16 / 9; }
+.embed.video iframe { position: absolute; inset: 0; height: 100%; }
+
+/* ---------- Punktetafel ---------- */
+.scoreboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .7em; }
+.team { border-radius: 14px; padding: .8em; text-align: center; background: color-mix(in srgb, var(--tc) 12%, var(--card)); border: 2px solid var(--tc); }
+.teamname { font-weight: 700; color: var(--tc); }
+.teamscore { font-size: clamp(2.4em, 8vw, 4em); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.team .row { margin: .3em 0 0; }
+.active-step { background: var(--accent) !important; color: #fff !important; }
+
+/* ---------- Gruppen (lokal) ---------- */
+.localbox { background: color-mix(in srgb, #16a34a 8%, var(--card)); border: 1px solid #86efac; border-radius: 10px; padding: .5em .8em; margin: .5em 0; }
+.localbox select { max-width: 14em; }
+.rule { display: flex; gap: .4em; align-items: center; font-size: .9em; }
+
+/* ---------- Hintergrund ---------- */
+.settings summary { margin-bottom: .4em; }
+.bgpicker { display: flex; flex-wrap: wrap; gap: .5em; margin: .6em 0; }
+.bgopt { display: grid; gap: .2em; justify-items: center; font-size: .78em; background: none; border: none; cursor: pointer; color: var(--fg); }
+.bgprev { width: 4.6em; height: 3.2em; border-radius: 8px; border: 1px solid var(--line); display: block; background: var(--bg); }
+body.has-bg .card { box-shadow: 0 4px 18px rgba(0,0,0,.12); }
+body.has-bg .bar { background: var(--card); }
+body.bg-dark .muted.center, body.bg-dark .wrap > .row label, body.bg-dark .credits { color: #e5e7eb; }
+
+/* ---------- Ordner ---------- */
+.lphome { display: grid; grid-template-columns: 250px 1fr; max-width: 1200px; margin: 0 auto; }
+.folders { display: flex; flex-direction: column; gap: .1em; padding: 1em .5em; border-right: 1px solid var(--line); min-height: calc(100vh - 3.5em); }
+.folder { display: flex; gap: .8em; align-items: center; padding: .7em .8em; border: 1px solid transparent; background: none; border-radius: 10px; cursor: pointer; text-align: left; font-size: 1em; color: var(--fg); }
+.folder span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder small { color: var(--muted); }
+.folder:hover { background: var(--card); }
+.folder.sel { background: color-mix(in srgb, var(--accent) 10%, var(--card)); border-color: var(--accent); color: var(--accent); }
+.foldericon { width: 1.4em; height: 1.2em; flex: none; }
+.folderhead h2 { margin: 0; font-size: 1.3em; flex: 1; }
+.folderhead .foldericon { width: 1.9em; height: 1.6em; }
+.colors { display: flex; gap: .25em; }
+.swatch { width: 1.3em; height: 1.3em; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
+.swatch.sel { border-color: var(--fg); }
+.movesel { width: auto; padding: .4em; }
+@media (max-width: 760px) {
+  .lphome { grid-template-columns: 1fr; }
+  .folders { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--line); min-height: 0; padding: .5em; }
+  .folder { flex: none; padding: .5em .7em; }
+  .folder span { overflow: visible; }
+}

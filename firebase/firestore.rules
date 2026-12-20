@@ -34,5 +34,10 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/boards/$(code)).data.owner == request.auth.uid;
       }
     }
+
+    // Ordner und Einstellungen der LP (nur sie selbst)
+    match /teachers/{uid} {
+      allow read, write: if isTeacher() && request.auth.uid == uid;
+    }
   }
 }

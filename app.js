@@ -1,6 +1,7 @@
 import { store } from "./store.js";
 import { esc, md, drawChart, fmtTime, tally, resultsHTML, compileExpr } from "./render.js";
 import { uid } from "./adapters/common.js";
+import { stickerImg, pickSticker, embedHTML, makeGroups, BACKGROUNDS, applyBackground, shrinkImage, FOLDER_COLORS, folderIcon } from "./features.js";
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -23,6 +24,7 @@ function teardown() { cleanup.forEach((f) => { try { f(); } catch {} }); cleanup
 // ------------------------------------------------------------- Router
 function route() {
   teardown();
+  applyBackground(null);
   const q = new URLSearchParams(location.search).get("b");
   if (q && !location.hash) { location.replace(`#/join/${q.toUpperCase()}`); return; }
   const parts = location.hash.replace(/^#\/?/, "").split("/");
@@ -66,26 +68,72 @@ async function teacherHome() {
   app.innerHTML = `<main class="home"><p class="muted">Lade …</p></main>`;
   try { await store.ready(); } catch (e) { return joinError("Verbindung fehlgeschlagen: " + e.message); }
   if (A && !A.current()) return loginView();
-  let list = [];
-  try { list = await store.listMyBoards(); } catch (e) { toast(e.message); }
+  let list = [], prefs = {};
+  try { [list, prefs] = await Promise.all([store.listMyBoards(), store.getPrefs()]); } catch (e) { toast(e.message); }
+  prefs.folders ||= []; prefs.map ||= {};
+  const cur = ls.get("kb:folder", "all");
+  const inFolder = (b) => cur === "all" || (cur === "none" ? !prefs.folders.some((f) => f.id === prefs.map[b.code]) : prefs.map[b.code] === cur);
+  const count = (id) => list.filter((b) => (id === "none" ? !prefs.folders.some((f) => f.id === prefs.map[b.code]) : prefs.map[b.code] === id)).length;
+  const shown = list.filter(inFolder);
+  const curF = prefs.folders.find((f) => f.id === cur);
+  const savePrefs = async () => { try { await store.savePrefs(prefs); } catch (e) { toast(e.message); } teacherHome(); };
   app.innerHTML = `${demoBanner()}
   <header class="bar"><a href="#/" class="btn ghost">← Start</a><h1>Meine Boards</h1>
     ${A ? `<button id="logout" class="btn ghost small" title="${esc(A.current().email)}">Abmelden</button>` : "<span></span>"}</header>
-  <main class="wrap">
-    <div class="row"><input id="newtitle" placeholder="Titel, z.B. 3a Mathe – Funktionen"><button id="create" class="btn primary">+ Neues Board</button></div>
-    <div class="boardlist">${list.length ? list.map((b) => `
-      <div class="card boarditem">
-        <div><strong>${esc(b.title || "Ohne Titel")}</strong><div class="muted small">Code <b class="mono">${b.code}</b></div></div>
-        <div class="btns"><a class="btn" href="#/lp/${b.code}">Bearbeiten</a><a class="btn" href="#/show/${b.code}">Präsentieren</a>
-        <button class="btn ghost danger" data-del="${b.code}" title="Löschen">🗑</button></div>
-      </div>`).join("") : `<p class="muted">Noch keine Boards. Lege oben dein erstes an.</p>`}
-    </div>
-    ${store.keys ? `<details class="card"><summary>Boards auf anderes Gerät übertragen</summary>
-      <p class="small muted">Dein Bearbeitungsrecht ist ein geheimer Schlüssel, der nur auf diesem Gerät liegt. Kopiere den Text und füge ihn auf dem anderen Gerät ein. Nicht an SuS weitergeben!</p>
-      <textarea id="keys" rows="3" class="mono small">${esc(store.keys.exportText())}</textarea>
-      <div class="row"><button id="copykeys" class="btn">Kopieren</button><button id="importkeys" class="btn">Eingefügten Text importieren</button></div>
-    </details>` : ""}
-  </main>`;
+  <div class="lphome">
+    <nav class="folders">
+      <button class="folder ${cur === "all" ? "sel" : ""}" data-folder="all">${folderIcon("#94a3b8")}<span>Alle Boards</span><small>${list.length}</small></button>
+      ${prefs.folders.map((f) => `<button class="folder ${cur === f.id ? "sel" : ""}" data-folder="${f.id}">${folderIcon(f.color)}<span>${esc(f.name)}</span><small>${count(f.id)}</small></button>`).join("")}
+      ${prefs.folders.length ? `<button class="folder ${cur === "none" ? "sel" : ""}" data-folder="none">${folderIcon("#cbd5e1")}<span>Ohne Ordner</span><small>${count("none")}</small></button>` : ""}
+      <button class="btn ghost small" id="newfolder">＋ Neuer Ordner</button>
+    </nav>
+    <main class="wrap">
+      ${curF ? `<div class="row folderhead">${folderIcon(curF.color)}<h2>${esc(curF.name)}</h2>
+        <span class="colors">${FOLDER_COLORS.map((c) => `<button class="swatch ${c === curF.color ? "sel" : ""}" style="background:${c}" data-color="${c}" title="Farbe"></button>`).join("")}</span>
+        <button class="btn ghost small" id="renfolder">Umbenennen</button><button class="btn ghost small danger" id="delfolder">Ordner löschen</button></div>` : ""}
+      <div class="row"><input id="newtitle" placeholder="Titel, z.B. 3a Mathe – Funktionen"><button id="create" class="btn primary">+ Neues Board</button></div>
+      <div class="boardlist">${shown.length ? shown.map((b) => `
+        <div class="card boarditem">
+          <div><strong>${esc(b.title || "Ohne Titel")}</strong><div class="muted small">Code <b class="mono">${b.code}</b></div></div>
+          <div class="btns">
+            ${prefs.folders.length ? `<select class="movesel small" data-move="${b.code}" title="In Ordner verschieben"><option value="">📁 kein Ordner</option>${prefs.folders.map((f) => `<option value="${f.id}" ${prefs.map[b.code] === f.id ? "selected" : ""}>📁 ${esc(f.name)}</option>`).join("")}</select>` : ""}
+            <a class="btn" href="#/lp/${b.code}">Bearbeiten</a><a class="btn" href="#/show/${b.code}">Präsentieren</a>
+            <button class="btn ghost" data-copy="${b.code}" title="Kopie erstellen">⧉</button>
+            <button class="btn ghost danger" data-del="${b.code}" title="Löschen">🗑</button></div>
+        </div>`).join("") : `<p class="muted">${list.length ? "In diesem Ordner sind noch keine Boards." : "Noch keine Boards. Lege oben dein erstes an."}</p>`}
+      </div>
+      ${store.keys ? `<details class="card"><summary>Boards auf anderes Gerät übertragen</summary>
+        <p class="small muted">Dein Bearbeitungsrecht ist ein geheimer Schlüssel, der nur auf diesem Gerät liegt. Kopiere den Text und füge ihn auf dem anderen Gerät ein. Nicht an SuS weitergeben!</p>
+        <textarea id="keys" rows="3" class="mono small">${esc(store.keys.exportText())}</textarea>
+        <div class="row"><button id="copykeys" class="btn">Kopieren</button><button id="importkeys" class="btn">Eingefügten Text importieren</button></div>
+      </details>` : ""}
+      <p class="muted small credits">Symbole: <a href="https://openmoji.org" target="_blank" rel="noopener">OpenMoji</a> (CC BY-SA 4.0)</p>
+    </main>
+  </div>`;
+  $$("[data-folder]").forEach((x) => x.onclick = () => { ls.set("kb:folder", x.dataset.folder); teacherHome(); });
+  $("#newfolder").onclick = () => {
+    const name = prompt("Name des Ordners, z.B. Kinematik:"); if (!name) return;
+    const id = uid(); prefs.folders.push({ id, name, color: FOLDER_COLORS[prefs.folders.length % FOLDER_COLORS.length] });
+    ls.set("kb:folder", id); savePrefs();
+  };
+  $("#renfolder")?.addEventListener("click", () => { const n = prompt("Neuer Name:", curF.name); if (n) { curF.name = n; savePrefs(); } });
+  $("#delfolder")?.addEventListener("click", () => {
+    if (!confirm(`Ordner „${curF.name}“ löschen? Die Boards darin bleiben erhalten.`)) return;
+    prefs.folders = prefs.folders.filter((f) => f !== curF); Object.keys(prefs.map).forEach((k) => { if (prefs.map[k] === curF.id) delete prefs.map[k]; });
+    ls.set("kb:folder", "all"); savePrefs();
+  });
+  $$("[data-color]").forEach((x) => x.onclick = () => { curF.color = x.dataset.color; savePrefs(); });
+  $$("[data-move]").forEach((x) => x.onchange = () => { if (x.value) prefs.map[x.dataset.move] = x.value; else delete prefs.map[x.dataset.move]; savePrefs(); });
+  $$("[data-copy]").forEach((x) => x.onclick = async () => {
+    try {
+      const data = await store.getBoard(x.dataset.copy); if (!data) return;
+      data.title = (data.title || "Board") + " (Kopie)"; data.live = false;
+      data.blocks.forEach((b) => { b.id = uid(); if (b.type === "poll") { b.open = false; b.reveal = false; b.round = 1; } if (b.type === "timer") { b.endsAt = null; b.paused = null; } });
+      const code = await store.createBoard(data);
+      if (prefs.map[x.dataset.copy]) { prefs.map[code] = prefs.map[x.dataset.copy]; await store.savePrefs(prefs); }
+      toast("Kopie erstellt"); teacherHome();
+    } catch (e) { toast(e.message); }
+  });
   $("#logout")?.addEventListener("click", async () => { await A.signOut(); teacherHome(); });
   $("#create").onclick = async () => {
     const title = $("#newtitle").value.trim() || "Neues Board";
@@ -93,7 +141,11 @@ async function teacherHome() {
       { id: uid(), type: "text", md: "## Willkommen!\nHeute arbeiten wir mit $f(x) = ax^2 + bx + c$." },
       { id: uid(), type: "todo", title: "Auftrag", items: [{ id: uid(), text: "Theorie lesen" }, { id: uid(), text: "A13 lösen" }, { id: uid(), text: "Mindmap erstellen" }] },
     ], updatedAt: Date.now() };
-    try { const code = await store.createBoard(data); location.hash = `#/lp/${code}`; }
+    try {
+      const code = await store.createBoard(data);
+      if (curF) { prefs.map[code] = curF.id; await store.savePrefs(prefs).catch(() => {}); }
+      location.hash = `#/lp/${code}`;
+    }
     catch (e) { toast("Fehler: " + e.message, 5000); }
   };
   $$("[data-del]").forEach((b) => b.onclick = async () => {
@@ -140,9 +192,13 @@ const BLOCKS = {
   poll: { label: "Umfrage", icon: "📊", make: () => ({ question: "Was ist $\\sqrt{16}$?", kind: "single", options: [{ id: uid(), text: "2" }, { id: uid(), text: "4" }, { id: uid(), text: "8" }], open: false, reveal: false, round: 1, correct: [], showCorrect: false, min: 1, max: 5 }) },
   timer: { label: "Timer", icon: "⏱", make: () => ({ label: "Arbeitszeit", seconds: 600, endsAt: null, paused: null, studentTimer: true }) },
   chart: { label: "Diagramm", icon: "📈", make: () => ({ title: "", kind: "function", functions: "x^2\n2x+1", xmin: -5, xmax: 5, ymin: "", ymax: "", labels: "Mo; Di; Mi", values: "Reihe A: 3; 5; 2", xlabel: "", ylabel: "" }) },
-  groups: { label: "Gruppen", icon: "👥", make: () => ({ title: "Gruppen", size: 3, groups: [] }) },
+  groups: { label: "Gruppen", icon: "👥", make: () => ({ title: "Gruppen", mode: "size", n: 3, classId: "", groups: [], publishNames: false }) },
   image: { label: "Bild", icon: "🖼", make: () => ({ url: "", caption: "" }) },
+  link: { label: "Link", icon: "🔗", make: () => ({ title: "", url: "", desc: "" }) },
+  embed: { label: "Video / Einbetten", icon: "▶", make: () => ({ title: "", src: "", height: 450 }) },
+  score: { label: "Punktetafel", icon: "🏆", make: () => ({ title: "Punktestand", step: 1, teams: [{ id: uid(), name: "Team A", score: 0 }, { id: uid(), name: "Team B", score: 0 }] }) },
 };
+const TEAM_COLORS = ["#2563eb", "#e11d48", "#16a34a", "#d97706", "#7c3aed", "#0891b2", "#db2777", "#65a30d"];
 
 // ------------------------------------------------------------- Gemeinsame Block-Darstellung
 // role: "teacher" | "student" | "present"
@@ -150,19 +206,44 @@ function blockHTML(b, role, code) {
   const T = role !== "student";
   switch (b.type) {
     case "text": return `<div class="md">${md(b.md)}</div>`;
-    case "task": return `<div class="tasktitle">${esc(b.title)}</div><div class="md">${md(b.md)}</div>`;
+    case "task": return `<div class="tasktitle">${stickerImg(b.icon, "sticker title-sticker")}${esc(b.title)}</div><div class="md">${md(b.md)}</div>`;
+    case "link": return `<a class="linkcard" href="${esc(safeURL(b.url))}" target="_blank" rel="noopener noreferrer">
+        <span class="linkicon">${stickerImg(b.icon || "1F517", "sticker")}</span>
+        <span><b>${esc(b.title || b.url || "Link (noch keine Adresse)")}</b>${b.desc ? `<span class="md small">${md(b.desc)}</span>` : ""}<span class="muted small">${esc(hostOf(b.url))} ↗</span></span></a>`;
+    case "embed": return embedHTML(b);
+    case "score": {
+      const teams = b.teams || [];
+      const max = Math.max(...teams.map((t) => +t.score || 0));
+      const leaders = teams.filter((t) => (+t.score || 0) === max).length;
+      return `<div class="tasktitle">${esc(b.title)}</div><div class="scoreboard">${teams.map((t, k) => `
+        <div class="team" style="--tc:${TEAM_COLORS[k % TEAM_COLORS.length]}">
+          <div class="teamname">${max > 0 && leaders === 1 && +t.score === max ? "👑 " : ""}${esc(t.name)}</div>
+          <div class="teamscore">${+t.score || 0}</div>
+          ${T ? `<div class="row center"><button class="btn" data-score="${t.id}" data-d="-1">−${b.step || 1}</button><button class="btn primary" data-score="${t.id}" data-d="1">+${b.step || 1}</button></div>` : ""}
+        </div>`).join("")}</div>
+        ${T ? `<div class="row center small"><span class="muted">Schritt</span>${[1, 5, 10].map((v) => `<button class="btn ghost ${+b.step === v ? "active-step" : ""}" data-step="${v}">${v}</button>`).join("")}<button class="btn ghost" data-act="sreset">↺ Auf 0</button></div>` : ""}`;
+    }
     case "image": return b.url ? `<figure><img src="${esc(b.url)}" alt="${esc(b.caption)}" loading="lazy" referrerpolicy="no-referrer"><figcaption class="md">${md(b.caption)}</figcaption></figure>` : `<p class="muted">Kein Bild gewählt.</p>`;
     case "todo": {
       const done = (id) => role === "student" && ls.get(`kb:todo:${code}:${id}`, false);
       const items = b.items || [];
       const n = items.filter((i) => done(i.id)).length;
       return `<div class="tasktitle">${esc(b.title)}</div>
-        <ul class="todo">${items.map((i) => `<li><label class="${done(i.id) ? "done" : ""}"><input type="checkbox" data-todo="${i.id}" ${done(i.id) ? "checked" : ""} ${T ? "disabled" : ""}><span class="md">${md(i.text)}</span></label></li>`).join("")}</ul>
+        <ul class="todo">${items.map((i) => `<li><label class="${done(i.id) ? "done" : ""}">${stickerImg(i.icon)}<span class="md">${md(i.text)}</span><input type="checkbox" data-todo="${i.id}" ${done(i.id) ? "checked" : ""} ${T ? "disabled" : ""}></label></li>`).join("")}</ul>
         ${role === "student" && items.length ? `<div class="progress"><div style="width:${(100 * n / items.length).toFixed(0)}%"></div></div><div class="muted small">${n} von ${items.length} erledigt${n === items.length ? " 🎉" : ""}</div>` : ""}
         ${T ? `<p class="muted small">SuS haken auf ihrem eigenen Gerät ab.</p>` : ""}`;
     }
     case "chart": return `${b.title ? `<div class="tasktitle">${esc(b.title)}</div>` : ""}<div class="chartbox"><canvas></canvas></div>`;
-    case "groups": return `<div class="tasktitle">${esc(b.title)}</div>${(b.groups || []).length ? `<div class="groups">${b.groups.map((g, k) => `<div class="group"><b>Gruppe ${k + 1}</b>${(g.names || g).map((n) => `<div>${esc(n)}</div>`).join("")}</div>`).join("")}</div>` : `<p class="muted">Noch keine Gruppen eingeteilt.</p>`}`;
+    case "groups": {
+      // Namen: bei der LP aus dem Gerätespeicher; an SuS nur, wenn ausdrücklich freigegeben
+      const local = T ? ls.get(`kb:groupres:${code}:${b.id}`, null) : null;
+      const groups = (b.groups || []).map((g, k) => ({ n: g.n ?? (g.names || []).length, names: (local && local[k]) || g.names || null }));
+      if (!groups.length) return `<div class="tasktitle">${esc(b.title)}</div><p class="muted">Noch keine Gruppen eingeteilt.</p>`;
+      return `<div class="tasktitle">${esc(b.title)}</div><div class="groups">${groups.map((g, k) => `<div class="group"><b>Gruppe ${k + 1}</b>${g.names
+        ? g.names.map((n) => `<div>${esc(n)}</div>`).join("") : `<div class="muted">${g.n} Personen</div>`}</div>`).join("")}</div>
+        ${T && !b.publishNames ? `<p class="muted small">🔒 Namen sind nur auf deinem Gerät. SuS sehen nur die Anzahl pro Gruppe.</p>` : ""}
+        ${!T && !groups[0].names ? `<p class="muted small">Wer in welcher Gruppe ist, zeigt die Lehrperson vorne.</p>` : ""}`;
+    }
     case "timer": {
       return `<div class="tasktitle">${esc(b.label)}</div>
         <div class="timer" data-timer="${b.id}">${fmtTime(b.seconds)}</div>
@@ -204,6 +285,8 @@ function blockHTML(b, role, code) {
   }
   return "";
 }
+const safeURL = (u) => /^https?:\/\//i.test(u || "") ? u : "#";
+const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 const range = (a, b) => { const r = []; for (let i = a; i <= b && r.length < 11; i++) r.push(i); return r; };
 
 // Timer-Logik (geteilt: endsAt im Board; persönlich: im Speicher)
@@ -310,6 +393,11 @@ function hydrate(el, b, role, code, opts) {
     act("preveal", (x) => { x.reveal = !x.reveal; });
     act("pcorrect", (x) => { x.showCorrect = !x.showCorrect; });
     act("preset", (x) => { x.round = (x.round || 1) + 1; x.reveal = false; x.showCorrect = false; x.open = true; });
+    act("sreset", (x) => { if (confirm("Alle Punkte auf 0 setzen?")) x.teams.forEach((t) => t.score = 0); });
+    $$("[data-score]", el).forEach((btn) => btn.onclick = () => opts.update(b.id, (x) => {
+      const t = x.teams.find((y) => y.id === btn.dataset.score); if (t) t.score = (+t.score || 0) + (+btn.dataset.d) * (+x.step || 1);
+    }, true));
+    $$("[data-step]", el).forEach((btn) => btn.onclick = () => opts.update(b.id, (x) => { x.step = +btn.dataset.step; }, true));
   }
 }
 
@@ -351,6 +439,7 @@ async function studentView(code) {
   const draw = () => {
     $("#btitle").textContent = board.title; document.title = board.title;
     document.documentElement.style.setProperty("--accent", board.accent || "#2563eb");
+    applyBackground(board);
     if (board.live === false) {
       container.innerHTML = `<div class="waiting card"><div class="pulse">⏸</div><h2>Gerade nicht geteilt</h2><p class="muted">Sobald die Lehrperson das Board freigibt, erscheint es hier automatisch.</p></div>`;
       return;
@@ -388,7 +477,16 @@ async function editorView(code) {
   <main class="wrap">
     <div id="blocks" class="blocks"></div>
     <div class="addbar card"><span class="muted small">Hinzufügen:</span>${Object.entries(BLOCKS).map(([k, v]) => `<button class="btn" data-add="${k}">${v.icon} ${v.label}</button>`).join("")}</div>
-    <div class="row"><label class="small">Akzentfarbe <input type="color" id="accent" value="${esc(board.accent || "#2563eb")}"></label></div>
+    <details class="card settings"><summary>🎨 Aussehen: Hintergrund und Farbe</summary>
+      <div class="bgpicker">${Object.entries(BACKGROUNDS).map(([k, v]) => `<button class="bgopt" data-bg="${k}" title="${v.label}"><span class="bgprev" style="${v.css.replace(/fixed/g, "")}"></span>${v.label}</button>`).join("")}</div>
+      <div class="row wrap-row">
+        <label class="small">Eigene Farbe <input type="color" id="bgcolor" value="${esc(board.bg?.kind === "color" ? board.bg.value : "#e0e7ff")}"></label>
+        <label class="btn small">📷 Eigenes Bild <input type="file" accept="image/*" id="bgfile" hidden></label>
+        <input id="bgurl" class="small" placeholder="…oder Bild-Adresse https://" value="${esc(board.bg?.kind === "image" && board.bg.value.startsWith("https") ? board.bg.value : "")}" style="max-width:22em">
+        <label class="small">Akzentfarbe <input type="color" id="accent" value="${esc(board.accent || "#2563eb")}"></label>
+      </div>
+      <p class="muted small">Eigene Bilder werden verkleinert und mit dem Board gespeichert. Nimm nur Bilder, die du verwenden darfst.</p>
+    </details>
   </main>`;
   const container = $("#blocks");
   const saved = $("#saved");
@@ -446,6 +544,12 @@ async function editorView(code) {
   draw();
   $("#title").oninput = (e) => { board.title = e.target.value; persist(); };
   $("#accent").oninput = (e) => { board.accent = e.target.value; document.documentElement.style.setProperty("--accent", board.accent); persist(); };
+  const setBg = (bg) => { board.bg = bg; applyBackground(board); persist(true); };
+  $$("[data-bg]").forEach((x) => x.onclick = () => setBg(x.dataset.bg === "none" ? null : { kind: "preset", value: x.dataset.bg }));
+  $("#bgcolor").onchange = (e) => setBg({ kind: "color", value: e.target.value });
+  $("#bgurl").onchange = (e) => { const v = e.target.value.trim(); if (/^https:\/\//.test(v)) setBg({ kind: "image", value: v }); else if (v) toast("Bitte eine https-Adresse"); };
+  $("#bgfile").onchange = async (e) => { const file = e.target.files[0]; if (!file) return; try { setBg({ kind: "image", value: await shrinkImage(file) }); toast("Hintergrund gesetzt"); } catch (err) { toast(err.message); } };
+  applyBackground(board);
   document.documentElement.style.setProperty("--accent", board.accent || "#2563eb");
   $$("[data-add]").forEach((btn) => btn.onclick = () => {
     const t = btn.dataset.add; const b = { id: uid(), type: t, ...BLOCKS[t].make() };
@@ -468,18 +572,41 @@ function editorForm(b, code) {
   const ta = (label, field, val, rows = 4) => `<label class="fld"><span>${label}</span><textarea data-f="${field}" rows="${rows}" spellcheck="true">${esc(val ?? "")}</textarea></label>`;
   switch (b.type) {
     case "text": return ta("Text (mit LaTeX)", "md", b.md, 5) + help;
-    case "task": return f("Titel", "title", b.title) + ta("Aufgabenstellung (mit LaTeX)", "md", b.md, 6) + help;
+    case "task": return `<div class="row"><button class="stickerpick" data-pick="task" title="Symbol wählen">${b.icon ? stickerImg(b.icon) : "＋"}</button>${f("Titel", "title", b.title)}</div>` + ta("Aufgabenstellung (mit LaTeX)", "md", b.md, 6) + help;
+    case "link": return f("Adresse", "url", b.url, 'placeholder="https://…"') + f("Titel", "title", b.title) + ta("Beschreibung (optional)", "desc", b.desc, 2);
+    case "embed": return f("Titel (optional)", "title", b.title) + ta("YouTube-/Vimeo-Link, Webseite (GeoGebra, PhET, LearningApps …) oder Einbettungscode &lt;iframe …&gt;", "src", b.src, 3)
+      + `<label class="fld small-fld"><span>Höhe (px, nicht für Videos)</span><input type="number" min="150" max="1200" data-f="height" value="${+b.height || 450}"></label>
+      <p class="muted small">🔒 YouTube wird automatisch ohne Tracking-Cookies (youtube-nocookie) eingebettet. Eingebettete Seiten laufen abgeschottet.</p>`;
+    case "score": return f("Titel", "title", b.title) + `<div class="fld"><span>Teams (keine Namen von SuS nötig)</span>
+      ${(b.teams || []).map((t) => `<div class="row optrow"><input data-team="${t.id}" value="${esc(t.name)}"><input type="number" class="num" data-teamscore="${t.id}" value="${+t.score || 0}" title="Punkte"><button class="icon danger" data-delteam="${t.id}">✕</button></div>`).join("")}
+      <button class="btn ghost" data-addteam>+ Team</button></div>`;
     case "image": return f("Bild-Adresse (https://…)", "url", b.url) + f("Bildunterschrift", "caption", b.caption);
-    case "todo": return f("Titel", "title", b.title) + ta("Aufgaben, eine pro Zeile", "itemsText", (b.items || []).map((i) => i.text).join("\n"), 5);
+    case "todo": return f("Titel", "title", b.title) + `<div class="fld"><span>Aufgaben (Symbol antippen zum Wählen)</span>
+      ${(b.items || []).map((i) => `<div class="row optrow"><button class="stickerpick" data-pickitem="${i.id}" title="Symbol wählen">${i.icon ? stickerImg(i.icon) : "＋"}</button><input data-item="${i.id}" value="${esc(i.text)}"><button class="icon" data-itemup="${i.id}" title="nach oben">▲</button><button class="icon danger" data-delitem="${i.id}">✕</button></div>`).join("")}
+      <button class="btn ghost" data-additem>+ Aufgabe</button></div>`;
     case "timer": return `<div class="row wrap-row">${f("Bezeichnung", "label", b.label)}
       <label class="fld small-fld"><span>Minuten</span><input type="number" min="0" step="0.5" data-f="minutes" value="${b.seconds / 60}"></label>
       <label class="chk"><input type="checkbox" data-f="studentTimer" ${b.studentTimer ? "checked" : ""}> SuS dürfen eigenen Timer starten</label></div>`;
     case "groups": {
-      const names = ls.get(`kb:names:${code}`, "");
+      const classes = ls.get("kb:classes", []);
+      const cl = classes.find((c) => c.id === b.classId);
+      const names = cl ? cl.names.split("\n").map((x) => x.trim()).filter(Boolean) : [];
+      const opt = (sel) => `<option value="">– wählen –</option>` + names.map((n) => `<option ${n === sel ? "selected" : ""}>${esc(n)}</option>`).join("");
       return `${f("Titel", "title", b.title)}
-      <label class="fld"><span>Namen (einer pro Zeile). Bleiben nur auf deinem Gerät; veröffentlicht wird nur die Einteilung.</span><textarea data-names rows="5">${esc(names)}</textarea></label>
-      <div class="row wrap-row"><label class="fld small-fld"><span>Personen pro Gruppe</span><input type="number" min="1" data-f="size" value="${b.size}"></label>
-      <button class="btn primary" data-shuffle>🎲 Zufällig einteilen</button><button class="btn" data-ungroup>Leeren</button></div>`;
+      <div class="localbox"><p class="small"><b>🔒 Nur auf diesem Gerät:</b> Namenslisten und Regeln werden nie hochgeladen.</p>
+      <div class="row wrap-row"><label class="fld"><span>Namensliste</span><select data-class>
+        <option value="">– Liste wählen –</option>${classes.map((c) => `<option value="${c.id}" ${c.id === b.classId ? "selected" : ""}>${esc(c.name)}</option>`).join("")}
+        <option value="__new">＋ Neue Liste …</option></select></label>
+        ${cl ? `<button class="btn ghost small" data-renameclass>Umbenennen</button><button class="btn ghost small danger" data-delclass>Liste löschen</button>` : ""}</div>
+      ${cl ? `<label class="fld"><span>Namen, einer pro Zeile (${names.length})</span><textarea data-names rows="6">${esc(cl.names)}</textarea></label>
+      <div class="fld"><span>Nicht in dieselbe Gruppe</span>
+        ${(cl.rules || []).map(([a, c], k) => `<div class="rule">🚫 ${esc(a)} ↔ ${esc(c)} <button class="icon danger" data-delrule="${k}">✕</button></div>`).join("") || `<span class="muted small">Keine Regeln.</span>`}
+        <div class="row wrap-row"><select data-ra>${opt()}</select><span>↔</span><select data-rb>${opt()}</select><button class="btn" data-addrule>+ Regel</button></div></div>` : ""}
+      </div>
+      <div class="row wrap-row"><label class="fld small-fld"><span>Einteilen nach</span><select data-f="mode"><option value="size" ${b.mode !== "count" ? "selected" : ""}>Personen pro Gruppe</option><option value="count" ${b.mode === "count" ? "selected" : ""}>Anzahl Gruppen</option></select></label>
+      <label class="fld small-fld"><span>${b.mode === "count" ? "Gruppen" : "Personen"}</span><input type="number" min="1" data-f="n" value="${b.n || 3}"></label>
+      <button class="btn primary" data-shuffle ${cl ? "" : "disabled"}>🎲 Zufällig einteilen</button><button class="btn" data-ungroup>Leeren</button></div>
+      <label class="chk"><input type="checkbox" data-f="publishNames" ${b.publishNames ? "checked" : ""}> Namen auch an SuS-Geräte senden (werden dann auf dem Server gespeichert)</label>`;
     }
     case "chart": return `<div class="row wrap-row"><label class="fld"><span>Art</span><select data-f="kind">
         ${[["function", "Funktionsgraph"], ["bar", "Balken"], ["line", "Linie"], ["pie", "Kreis"], ["doughnut", "Ring"], ["scatter", "Punktwolke"]].map(([v, l]) => `<option value="${v}" ${b.kind === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>${f("Titel", "title", b.title)}</div>
@@ -512,12 +639,18 @@ function wireEditor(el, b, code, changed) {
         b.items = lines.map((t, i) => ({ id: (b.items[i] && b.items[i].text === t ? b.items[i].id : (b.items.find((x) => x.text === t)?.id || uid())), text: t }));
       } else if (k === "minutes") { b.seconds = Math.max(0, Math.round(parseFloat(v || 0) * 60)); }
       else if (k === "size") b.size = Math.max(1, parseInt(v || 1));
+      else if (k === "n") b.n = Math.max(1, parseInt(v || 1));
+      else if (k === "publishNames") {
+        if (v && !confirm("Die Namen werden dann auf dem Server gespeichert und auf allen SuS-Geräten angezeigt. Fortfahren?")) { inp.checked = false; return; }
+        b.publishNames = v; const res = ls.get(`kb:groupres:${code}:${b.id}`, null);
+        b.groups = (b.groups || []).map((g, i) => (v && res && res[i] ? { n: res[i].length, names: res[i] } : { n: g.n ?? (g.names || []).length }));
+      }
       else b[k] = v;
       if (b.type === "chart" && b.kind === "function") {
         const errs = String(b.functions).split(/[;\n]/).filter((s) => s.trim()).map((s) => { try { compileExpr(s); return null; } catch (e) { return `„${s.trim()}“: ${e.message}`; } }).filter(Boolean);
         const box = $(".fnerr", ed); if (box) box.textContent = errs.join(" · ");
       }
-      if (k === "kind") { // Formular umbauen
+      if (k === "kind" || k === "mode") { // Formular umbauen
         ed.innerHTML = editorForm(b, code); wireEditor(el, b, code, changed);
       }
       changed();
@@ -530,17 +663,53 @@ function wireEditor(el, b, code, changed) {
   });
   $$("[data-delopt]", ed).forEach((x) => x.onclick = () => { b.options = b.options.filter((o) => o.id !== x.dataset.delopt); b.correct = (b.correct || []).filter((c) => c !== x.dataset.delopt); rebuild(); });
   $("[data-addopt]", ed)?.addEventListener("click", () => { b.options.push({ id: uid(), text: "" }); rebuild(); $$("[data-option]", ed).pop()?.focus(); });
-  const names = $("[data-names]", ed);
-  if (names) names.oninput = () => ls.set(`kb:names:${code}`, names.value);
-  $("[data-shuffle]", ed)?.addEventListener("click", () => {
-    const list = (names.value || "").split("\n").map((s) => s.trim()).filter(Boolean);
-    if (!list.length) return toast("Zuerst Namen eintragen");
-    for (let i = list.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [list[i], list[j]] = [list[j], list[i]]; }
-    const nG = Math.max(1, Math.round(list.length / b.size));
-    b.groups = Array.from({ length: nG }, () => ({ names: [] })); list.forEach((n, i) => b.groups[i % nG].names.push(n));
-    changed();
+  // ToDo-Einträge mit Symbol
+  $$("[data-item]", ed).forEach((inp) => inp.oninput = () => { b.items.find((i) => i.id === inp.dataset.item).text = inp.value; changed(); });
+  $$("[data-delitem]", ed).forEach((x) => x.onclick = () => { b.items = b.items.filter((i) => i.id !== x.dataset.delitem); rebuild(); });
+  $$("[data-itemup]", ed).forEach((x) => x.onclick = () => { const k = b.items.findIndex((i) => i.id === x.dataset.itemup); if (k > 0) [b.items[k - 1], b.items[k]] = [b.items[k], b.items[k - 1]]; rebuild(); });
+  $("[data-additem]", ed)?.addEventListener("click", () => { b.items.push({ id: uid(), text: "" }); rebuild(); $$("[data-item]", ed).pop()?.focus(); });
+  $$("[data-pickitem]", ed).forEach((x) => x.onclick = async () => {
+    const it = b.items.find((i) => i.id === x.dataset.pickitem); const h = await pickSticker(it.icon);
+    if (h !== undefined) { if (h) it.icon = h; else delete it.icon; rebuild(); }
   });
-  $("[data-ungroup]", ed)?.addEventListener("click", () => { b.groups = []; changed(); });
+  $("[data-pick=task]", ed)?.addEventListener("click", async () => { const h = await pickSticker(b.icon); if (h !== undefined) { if (h) b.icon = h; else delete b.icon; rebuild(); } });
+  // Punktetafel
+  $$("[data-team]", ed).forEach((inp) => inp.oninput = () => { b.teams.find((t) => t.id === inp.dataset.team).name = inp.value; changed(); });
+  $$("[data-teamscore]", ed).forEach((inp) => inp.oninput = () => { b.teams.find((t) => t.id === inp.dataset.teamscore).score = +inp.value || 0; changed(); });
+  $$("[data-delteam]", ed).forEach((x) => x.onclick = () => { b.teams = b.teams.filter((t) => t.id !== x.dataset.delteam); rebuild(); });
+  $("[data-addteam]", ed)?.addEventListener("click", () => { b.teams.push({ id: uid(), name: "Team " + String.fromCharCode(65 + b.teams.length), score: 0 }); rebuild(); });
+  // Gruppen: Namenslisten + Regeln nur lokal
+  const classes = () => ls.get("kb:classes", []);
+  const saveClass = (fn) => { const all = classes(); const c = all.find((x) => x.id === b.classId); if (c) { fn(c); ls.set("kb:classes", all); } };
+  $("[data-class]", ed)?.addEventListener("change", (e) => {
+    let v = e.target.value;
+    if (v === "__new") {
+      const name = prompt("Name der Liste, z.B. 3a oder 4bW:"); if (!name) return rebuild();
+      v = uid(); ls.set("kb:classes", [...classes(), { id: v, name, names: "", rules: [] }]);
+    }
+    b.classId = v; rebuild();
+  });
+  $("[data-renameclass]", ed)?.addEventListener("click", () => { const n = prompt("Neuer Name:"); if (n) { saveClass((c) => c.name = n); rebuild(); } });
+  $("[data-delclass]", ed)?.addEventListener("click", () => { if (!confirm("Namensliste auf diesem Gerät löschen?")) return; ls.set("kb:classes", classes().filter((c) => c.id !== b.classId)); b.classId = ""; rebuild(); });
+  const names = $("[data-names]", ed);
+  if (names) names.onchange = () => { saveClass((c) => { c.names = names.value; const set = new Set(names.value.split("\n").map((x) => x.trim())); c.rules = (c.rules || []).filter(([a, d]) => set.has(a) && set.has(d)); }); rebuild(); };
+  $("[data-addrule]", ed)?.addEventListener("click", () => {
+    const a = $("[data-ra]", ed).value, d = $("[data-rb]", ed).value;
+    if (!a || !d || a === d) return toast("Zwei verschiedene Namen wählen");
+    saveClass((c) => { c.rules = [...(c.rules || []).filter(([x, y]) => !((x === a && y === d) || (x === d && y === a))), [a, d]]; }); rebuild();
+  });
+  $$("[data-delrule]", ed).forEach((x) => x.onclick = () => { saveClass((c) => c.rules.splice(+x.dataset.delrule, 1)); rebuild(); });
+  $("[data-shuffle]", ed)?.addEventListener("click", () => {
+    const c = classes().find((x) => x.id === b.classId); if (!c) return;
+    const list = [...new Set(c.names.split("\n").map((x) => x.trim()).filter(Boolean))];
+    if (!list.length) return toast("Zuerst Namen eintragen");
+    const res = makeGroups(list, c.rules || [], +b.n || 3, b.mode);
+    if (res === false) return toast("Mit diesen Regeln geht es nicht auf. Andere Gruppengrösse oder weniger Regeln wählen.", 5000);
+    ls.set(`kb:groupres:${code}:${b.id}`, res);
+    b.groups = res.map((g) => (b.publishNames ? { n: g.length, names: g } : { n: g.length }));
+    b.shuffled = Date.now(); changed();
+  });
+  $("[data-ungroup]", ed)?.addEventListener("click", () => { b.groups = []; ls.del(`kb:groupres:${code}:${b.id}`); changed(); });
 }
 
 // ------------------------------------------------------------- Teilen
@@ -585,6 +754,7 @@ async function presenterView(code) {
   const draw = () => {
     $("#btitle").textContent = board.title;
     document.documentElement.style.setProperty("--accent", board.accent || "#2563eb");
+    applyBackground(board);
     if (token) liveBar($("#livebar"), board, () => { board.live = board.live === false; board.updatedAt = Date.now(); draw(); save(); });
     renderBlocks(container, { ...board, blocks: board.blocks.filter((b) => !b.hidden) }, token ? "present" : "student", code, opts);
   };

@@ -7,14 +7,23 @@ Eine Web-App (PWA) für LP und SuS. SuS treten mit einem 6-stelligen Code oder Q
 | Block | LP | SuS |
 |---|---|---|
 | Text / Aufgabe | Markdown + LaTeX (`$x^2$`, `$$\int_0^1 x\,dx$$`, Chemie `$\ce{H2O}$`) | lesen |
-| ToDo-Liste | eine Aufgabe pro Zeile | abhaken, Fortschrittsbalken |
+| ToDo-Liste | Aufgaben mit Arbeitssymbol (79 Symbole von OpenMoji, suchbar) | abhaken, Fortschrittsbalken |
 | Umfrage | Einfach-/Mehrfachauswahl, Skala, Freitext (Wortwolke), richtige Antwort markieren, öffnen/schliessen, Ergebnis zeigen, neue Runde | abstimmen, Ergebnis sehen, wenn freigegeben |
 | Timer | Start/Pause/+1 min für alle | sieht LP-Timer live oder startet eigenen Timer |
 | Diagramm | Funktionsgraph (`x^2`, `sin(x)`, `e^x` …), Balken, Linie, Kreis, Punktwolke | sehen |
-| Gruppen | Namen eingeben, zufällig einteilen. Die Namensliste bleibt auf deinem Gerät, nur die Einteilung wird geteilt | sehen |
+| Gruppen | Namenslisten pro Klasse, Regeln „X nicht mit Y“, nach Gruppengrösse oder Anzahl Gruppen. Namen und Regeln bleiben **nur auf deinem Gerät** | sehen nur „Gruppe 1: 3 Personen“, ausser du gibst die Namen ausdrücklich frei |
 | Bild | Bild-URL | sehen |
+| Link | Adresse + Titel, als grosse Schaltfläche | antippen |
+| Video / Einbetten | YouTube-/Vimeo-Link, Webseite (GeoGebra, PhET, LearningApps …) oder Einbettungscode `<iframe …>` | ansehen, interagieren |
+| Punktetafel | Teams anlegen, Punkte mit +/− (Schritt 1/5/10) | Punktestand live |
 
 **Live-Anzeige:** Oben im Editor und in der Präsentation siehst du immer ein grünes Band „LIVE“ (mit grünem Bildschirmrahmen) oder ein graues Band „NICHT GETEILT“. Neue Boards sind zuerst nicht geteilt. Ist ein Board nicht geteilt, sehen SuS nur einen Wartebildschirm. Einzelne Blöcke kannst du zusätzlich mit 👁 für SuS ausblenden.
+
+**Aussehen:** Im Editor unten unter „🎨 Aussehen“ wählst du einen Hintergrund (Karopapier, Liniert, Wandtafel, Formeln, Winter …), eine eigene Farbe oder ein eigenes Bild (wird automatisch verkleinert).
+
+**Ordner:** In „Meine Boards“ legst du links farbige Ordner an (z. B. pro Thema). Mit dem Auswahlfeld beim Board verschiebst du es, mit ⧉ kopierst du ein Board (z. B. für eine Parallelklasse). Bei Firebase sind die Ordner auf allen deinen Geräten gleich, sonst nur auf diesem Gerät.
+
+**Datenschutz bei Gruppen:** Namenslisten liegen im Browser deines Geräts. Auf einem anderen Gerät (z. B. dem Schul-PC am Beamer) siehst du die Namen nur, wenn du die Gruppen dort einteilst. Tipp: Gruppen direkt am Beamer-PC einteilen.
 
 **Präsentieren:** „▶ Präsentieren“ zeigt das Board gross für den Beamer, mit Code und QR-Code. Ein Klick auf den QR-Code vergrössert ihn.
 

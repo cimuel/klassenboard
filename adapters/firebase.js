@@ -40,6 +40,16 @@ export function createFirebase(config) {
     label: "Firebase",
     keys: null,
     ready,
+    // Ordner usw. der LP: im eigenen Dokument teachers/{uid}, damit sie auf allen Geräten gleich sind
+    getPrefs: wrap(async () => {
+      await ready(); const u = needTeacher();
+      const d = await db.collection("teachers").doc(u.uid).get();
+      return (d.exists && d.data().prefs) || {};
+    }),
+    savePrefs: wrap(async (p) => {
+      await ready(); const u = needTeacher();
+      await db.collection("teachers").doc(u.uid).set({ prefs: clean(p) });
+    }),
     teacherAuth: {
       current: () => teacher(),
       onChange(cb) { authSubs.add(cb); return () => authSubs.delete(cb); },
