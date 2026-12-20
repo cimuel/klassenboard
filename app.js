@@ -327,7 +327,7 @@ function blockHTML(b, role, code) {
       return `<div class="tasktitle">${esc(b.title)}</div>
         <ul class="todo">${items.map((i) => `<li><label class="${done(i.id) ? "done" : ""}">${stickerImg(i.icon)}<span class="md">${md(i.text)}</span><input type="checkbox" data-todo="${i.id}" ${done(i.id) ? "checked" : ""} ${T ? "disabled" : ""}></label></li>`).join("")}</ul>
         ${role === "student" && items.length ? `<div class="progress"><div style="width:${(100 * n / items.length).toFixed(0)}%"></div></div><div class="muted small">${n} von ${items.length} erledigt${n === items.length ? " 🎉" : ""}</div>` : ""}
-        ${T ? `<p class="muted small">SuS haken auf ihrem eigenen Gerät ab.</p>` : ""}`;
+        ${role === "teacher" ? `<p class="muted small">SuS haken auf ihrem eigenen Gerät ab.</p>` : ""}`;
     }
     case "chart": return `${b.title ? `<div class="tasktitle">${esc(b.title)}</div>` : ""}${b.kind === "function" ? `<div class="chartlegend"></div>` : ""}<div class="chartbox"><canvas></canvas></div>`;
     case "groups": {
@@ -337,7 +337,7 @@ function blockHTML(b, role, code) {
       if (!groups.length) return `<div class="tasktitle">${esc(b.title)}</div><p class="muted">Noch keine Gruppen eingeteilt.</p>`;
       return `<div class="tasktitle">${esc(b.title)}</div><div class="groups">${groups.map((g, k) => `<div class="group"><b>Gruppe ${k + 1}</b>${g.names
         ? g.names.map((n) => `<div>${esc(n)}</div>`).join("") : `<div class="muted">${g.n} Personen</div>`}</div>`).join("")}</div>
-        ${T && !b.publishNames ? `<p class="muted small">🔒 Namen sind nur auf deinem Gerät. SuS sehen nur die Anzahl pro Gruppe.</p>` : ""}
+        ${role === "teacher" && !b.publishNames ? `<p class="muted small">🔒 Namen sind nur auf deinem Gerät. SuS sehen nur die Anzahl pro Gruppe.</p>` : ""}
         ${!T && !groups[0].names ? `<p class="muted small">Wer in welcher Gruppe ist, zeigt die Lehrperson vorne.</p>` : ""}`;
     }
     case "timer": {
