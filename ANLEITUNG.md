@@ -19,7 +19,9 @@ Eine Web-App (PWA) für LP und SuS. SuS treten mit einem 6-stelligen Code oder Q
 
 **Live-Anzeige:** Oben im Editor und in der Präsentation siehst du immer ein grünes Band „LIVE“ (mit grünem Bildschirmrahmen) oder ein graues Band „NICHT GETEILT“. Neue Boards sind zuerst nicht geteilt. Ist ein Board nicht geteilt, sehen SuS nur einen Wartebildschirm. Einzelne Blöcke kannst du zusätzlich mit 👁 für SuS ausblenden.
 
-**Aussehen:** Im Editor unten unter „🎨 Aussehen“ wählst du einen Hintergrund (Karopapier, Liniert, Wandtafel, Formeln, Winter …), eine eigene Farbe oder ein eigenes Bild (wird automatisch verkleinert).
+**Klassenzimmer-Code (empfohlen):** In „Meine Boards“ erstellst du einmal einen festen 5-stelligen Code. SuS scannen ihn einmal (QR), danach zeigt ihre App beim Öffnen automatisch das Board, das du gerade teilst. Teilst du ein anderes Board, wechseln alle Geräte von selbst. Beendest du das Teilen, sehen sie „Gerade nichts geteilt“. Für Firebase müssen die Firestore-Regeln den Abschnitt `rooms` enthalten (siehe `firebase/firestore.rules`).
+
+**Aussehen:** Im Editor unten unter „🎨 Aussehen“ wählst du einen Hintergrund: Muster (Karopapier, Formeln …), Schiefertafel, Tiere, Jahreszeiten, Festtage (Weihnachten, Ostern, Halloween …) oder Landschaften (Berge, Meer, Wald, Nordlicht …), eine eigene Farbe oder ein eigenes Bild (wird automatisch verkleinert).
 
 **Ordner:** In „Meine Boards“ legst du links farbige Ordner an (z. B. pro Thema). Mit dem Auswahlfeld beim Board verschiebst du es, mit ⧉ kopierst du ein Board (z. B. für eine Parallelklasse). Bei Firebase sind die Ordner auf allen deinen Geräten gleich, sonst nur auf diesem Gerät.
 

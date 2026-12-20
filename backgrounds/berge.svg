@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice"><defs><linearGradient id="s" x2="0" y2="1"><stop offset="0" stop-color="#8ec5ff"/><stop offset="1" stop-color="#e6f3ff"/></linearGradient>
+<linearGradient id="l" x2="0" y2="1"><stop offset="0" stop-color="#5aa0d8"/><stop offset="1" stop-color="#2e6f9e"/></linearGradient></defs>
+<rect width="1600" height="1000" fill="url(#s)"/><circle cx="1260" cy="170" r="70" fill="#fff6c8"/>
+<path d="M0 620 250 330 420 470 640 210 860 450 1040 290 1260 500 1440 360 1600 470V1000H0z" fill="#7d93ad"/>
+<path d="M640 210 700 280 672 300 640 270 610 300 585 272zM1040 290 1090 345 1060 355 1040 335 1015 360 995 340zM250 330 290 380 265 390 250 372 228 395 215 380z" fill="#fff"/>
+<path d="M0 700 300 520 520 640 760 470 1000 620 1240 500 1600 650V1000H0z" fill="#4f6b5a"/>
+<path d="M0 760C300 700 500 740 800 720S1300 690 1600 740V1000H0z" fill="#3c5a45"/>
+<path d="M0 820H1600V1000H0z" fill="url(#l)"/><path d="M200 850h300M700 900h420M1200 860h220" stroke="#fff" stroke-opacity=".35" stroke-width="4" stroke-linecap="round"/></svg>

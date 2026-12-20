@@ -108,16 +108,35 @@ export function makeGroups(names, rules, n, mode) {
 
 // ---------------------------------------------------------------- Hintergründe
 const svg = (s) => `url("data:image/svg+xml,${encodeURIComponent(s)}")`;
+const tile = (file, color, size = 420) => `background:${color} url("backgrounds/${file}.svg") repeat;background-size:${size}px`;
+const scene = (file, color) => `background:${color} url("backgrounds/${file}.svg") center bottom/cover no-repeat`;
 export const BACKGROUNDS = {
-  none: { label: "Standard", css: "" },
-  karo: { label: "Karopapier", css: `background-color:#fbfcff;background-image:linear-gradient(#d7e3f4 1px,transparent 1px),linear-gradient(90deg,#d7e3f4 1px,transparent 1px);background-size:22px 22px`, light: true },
-  linien: { label: "Liniert", css: `background-color:#fffef8;background-image:linear-gradient(#cfe0f3 1px,transparent 1px);background-size:100% 30px`, light: true },
-  punkte: { label: "Punkte", css: `background-color:#f7f7fb;background-image:radial-gradient(#c3c8d8 1.5px,transparent 1.6px);background-size:20px 20px`, light: true },
-  kreide: { label: "Wandtafel", css: `background-color:#24463a;background-image:radial-gradient(rgba(255,255,255,.06) 1px,transparent 1px);background-size:6px 6px`, dark: true },
-  formeln: { label: "Formeln", css: `background-color:#eef3fb;background-image:${svg(`<svg xmlns='http://www.w3.org/2000/svg' width='260' height='200' font-family='serif' font-size='20' fill='%23b8c7e0' fill-opacity='.9'><text x='10' y='40'>E=mc²</text><text x='140' y='70'>∫f(x)dx</text><text x='30' y='120'>a²+b²=c²</text><text x='170' y='160'>π</text><text x='70' y='185'>F=m·a</text><text x='190' y='25'>√2</text></svg>`.replace(/%23/g, "#"))}`, light: true },
-  winter: { label: "Winter", css: `background-color:#f6c9cc;background-image:${svg(`<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='none' stroke='#fff' stroke-opacity='.7' stroke-width='2.5' stroke-linecap='round'><g transform='translate(30 30)'><path d='M0-14V14M-12-7 12 7M-12 7 12-7'/></g><g transform='translate(90 85) scale(.7)'><path d='M0-14V14M-12-7 12 7M-12 7 12-7'/></g><circle cx='95' cy='25' r='3' fill='#fff' fill-opacity='.7' stroke='none'/><circle cx='25' cy='95' r='4' fill='#fff' fill-opacity='.6' stroke='none'/></svg>`)}`, light: true },
-  pastell: { label: "Pastell", css: `background:linear-gradient(135deg,#fde2e4 0%,#e2ece9 50%,#dfe7fd 100%) fixed`, light: true },
-  nacht: { label: "Nachthimmel", css: `background:radial-gradient(ellipse at top,#1e3a8a,#0b1020 70%) fixed`, dark: true },
+  none: { label: "Standard", group: "Muster", css: "" },
+  karo: { label: "Karopapier", group: "Muster", css: `background-color:#fbfcff;background-image:linear-gradient(#d7e3f4 1px,transparent 1px),linear-gradient(90deg,#d7e3f4 1px,transparent 1px);background-size:22px 22px` },
+  linien: { label: "Liniert", group: "Muster", css: `background-color:#fffef8;background-image:linear-gradient(#cfe0f3 1px,transparent 1px);background-size:100% 30px` },
+  punkte: { label: "Punkte", group: "Muster", css: `background-color:#f7f7fb;background-image:radial-gradient(#c3c8d8 1.5px,transparent 1.6px);background-size:20px 20px` },
+  formeln: { label: "Formeln", group: "Muster", css: `background-color:#eef3fb;background-image:${svg(`<svg xmlns='http://www.w3.org/2000/svg' width='260' height='200' font-family='serif' font-size='20' fill='#b8c7e0' fill-opacity='.9'><text x='10' y='40'>E=mc²</text><text x='140' y='70'>∫f(x)dx</text><text x='30' y='120'>a²+b²=c²</text><text x='170' y='160'>π</text><text x='70' y='185'>F=m·a</text><text x='190' y='25'>√2</text></svg>`)}` },
+  pastell: { label: "Pastell", group: "Muster", css: `background:linear-gradient(135deg,#fde2e4 0%,#e2ece9 50%,#dfe7fd 100%)` },
+  schiefer: { label: "Schiefertafel", group: "Wandtafel", css: scene("schiefer", "#26332f").replace("center bottom/cover", "center/cover"), dark: true },
+  kreide: { label: "Grüne Tafel", group: "Wandtafel", css: `background-color:#24463a;background-image:radial-gradient(rgba(255,255,255,.06) 1px,transparent 1px);background-size:6px 6px`, dark: true },
+  tiere: { label: "Tiere", group: "Tiere", css: tile("tiere", "#fdf3e1") },
+  pfoten: { label: "Pfoten", group: "Tiere", css: tile("pfoten", "#e8f1fb", 360) },
+  fruehling: { label: "Frühling", group: "Jahreszeiten", css: tile("fruehling", "#eaf7e4") },
+  sommer: { label: "Sommer", group: "Jahreszeiten", css: tile("sommer", "#e4f5fb") },
+  herbst: { label: "Herbst", group: "Jahreszeiten", css: tile("herbst", "#fbeee0") },
+  winter2: { label: "Winter", group: "Jahreszeiten", css: tile("winter2", "#e9f0fa") },
+  weihnachten: { label: "Weihnachten", group: "Festtage", css: tile("weihnachten", "#f6c9cc") },
+  winter: { label: "Schneeflocken", group: "Festtage", css: `background-color:#f6c9cc;background-image:${svg(`<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='none' stroke='#fff' stroke-opacity='.7' stroke-width='2.5' stroke-linecap='round'><g transform='translate(30 30)'><path d='M0-14V14M-12-7 12 7M-12 7 12-7'/></g><g transform='translate(90 85) scale(.7)'><path d='M0-14V14M-12-7 12 7M-12 7 12-7'/></g><circle cx='95' cy='25' r='3' fill='#fff' fill-opacity='.7' stroke='none'/><circle cx='25' cy='95' r='4' fill='#fff' fill-opacity='.6' stroke='none'/></svg>`)}` },
+  ostern: { label: "Ostern", group: "Festtage", css: tile("ostern", "#f3eefc") },
+  halloween: { label: "Halloween", group: "Festtage", css: tile("halloween", "#2b2140"), dark: true },
+  silvester: { label: "Silvester", group: "Festtage", css: tile("silvester", "#141a33"), dark: true },
+  geburtstag: { label: "Geburtstag", group: "Festtage", css: tile("geburtstag", "#fff4e6") },
+  berge: { label: "Berge", group: "Landschaften", css: scene("berge", "#8ec5ff") },
+  meer: { label: "Meer", group: "Landschaften", css: scene("meer", "#ffcf8b") },
+  wald: { label: "Wald", group: "Landschaften", css: scene("wald", "#cfe8d8") },
+  wueste: { label: "Wüste", group: "Landschaften", css: scene("wueste", "#ffd59e") },
+  nordlicht: { label: "Nordlicht", group: "Landschaften", css: scene("nordlicht", "#050a1f"), dark: true },
+  nacht: { label: "Nachthimmel", group: "Landschaften", css: `background:radial-gradient(ellipse at top,#1e3a8a,#0b1020 70%)`, dark: true },
 };
 
 export function applyBackground(board) {
@@ -126,10 +145,11 @@ export function applyBackground(board) {
   if (bg.kind === "preset") css = BACKGROUNDS[bg.value]?.css || "";
   else if (bg.kind === "color" && /^#[0-9a-f]{6}$/i.test(bg.value)) css = `background:${bg.value}`;
   else if (bg.kind === "image" && /^(https:\/\/|data:image\/(jpeg|png|webp);base64,)/.test(bg.value || ""))
-    css = `background:#334 url("${String(bg.value).replace(/["\\\n]/g, "")}") center/cover fixed`;
+    css = `background:#334 url("${String(bg.value).replace(/["\\\n]/g, "")}") center/cover no-repeat`;
   let el = document.getElementById("kb-bg");
   if (!el) { el = document.createElement("style"); el.id = "kb-bg"; document.head.appendChild(el); }
-  el.textContent = css ? `body{${css}}` : "";
+  // Feste Ebene hinter allem (funktioniert auch auf iPhone/iPad, wo "background-attachment: fixed" fehlt)
+  el.textContent = css ? `body{background:transparent}body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;${css}}` : "";
   const dark = (bg.kind === "preset" && BACKGROUNDS[bg.value]?.dark) || bg.kind === "image" || (bg.kind === "color" && isDark(bg.value));
   document.body.classList.toggle("bg-dark", !!dark);
   document.body.classList.toggle("has-bg", !!css);

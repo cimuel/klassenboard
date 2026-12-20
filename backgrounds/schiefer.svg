@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+<defs>
+<filter id="t" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="3" seed="7"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .07 0"/></filter>
+<filter id="w" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".004 .03" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .10 0"/></filter>
+<radialGradient id="g" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#3a4b45"/><stop offset="1" stop-color="#1f2a27"/></radialGradient>
+</defs>
+<rect width="1600" height="1000" fill="url(#g)"/>
+<rect width="1600" height="1000" filter="url(#w)"/>
+<rect width="1600" height="1000" filter="url(#t)"/>
+<g fill="none" stroke="#fff" stroke-linecap="round" opacity=".05" stroke-width="60">
+<path d="M120 220c260-60 520 40 760-10"/><path d="M900 780c200-40 380 30 560-20"/><path d="M300 640c180-30 300 20 420 0"/></g>
+<g fill="#e8e2d0" opacity=".16" font-family="Comic Sans MS, Chalkboard, cursive" font-size="34">
+<text x="80" y="120" transform="rotate(-4 80 120)">a² + b² = c²</text><text x="1260" y="160" transform="rotate(3 1260 160)">E = mc²</text>
+<text x="1180" y="900" transform="rotate(-3 1180 900)">∫ f(x) dx</text><text x="90" y="920" transform="rotate(2 90 920)">v = s / t</text></g>
+</svg>

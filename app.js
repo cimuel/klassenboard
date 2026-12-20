@@ -549,7 +549,8 @@ async function editorView(code) {
     <div id="blocks" class="blocks"></div>
     <div class="addbar card"><span class="muted small">Hinzufügen:</span>${Object.entries(BLOCKS).map(([k, v]) => `<button class="btn" data-add="${k}">${v.icon} ${v.label}</button>`).join("")}</div>
     <details class="card settings"><summary>🎨 Aussehen: Hintergrund und Farbe</summary>
-      <div class="bgpicker">${Object.entries(BACKGROUNDS).map(([k, v]) => `<button class="bgopt" data-bg="${k}" title="${v.label}"><span class="bgprev" style="${v.css.replace(/fixed/g, "")}"></span>${v.label}</button>`).join("")}</div>
+      ${[...new Set(Object.values(BACKGROUNDS).map((v) => v.group))].map((g) => `<div class="bggroup">${g}</div>
+      <div class="bgpicker">${Object.entries(BACKGROUNDS).filter(([, v]) => v.group === g).map(([k, v]) => `<button class="bgopt ${(board.bg?.value || "none") === k ? "sel" : ""}" data-bg="${k}" title="${v.label}"><span class="bgprev" style="${esc(v.css.replace(/background-size:\d+px/, "background-size:90px"))}"></span>${v.label}</button>`).join("")}</div>`).join("")}
       <div class="row wrap-row">
         <label class="small">Eigene Farbe <input type="color" id="bgcolor" value="${esc(board.bg?.kind === "color" ? board.bg.value : "#e0e7ff")}"></label>
         <label class="btn small">📷 Eigenes Bild <input type="file" accept="image/*" id="bgfile" hidden></label>
@@ -619,7 +620,7 @@ async function editorView(code) {
   $("#title").oninput = (e) => { board.title = e.target.value; persist(); };
   $("#accent").oninput = (e) => { board.accent = e.target.value; document.documentElement.style.setProperty("--accent", board.accent); persist(); };
   const setBg = (bg) => { board.bg = bg; applyBackground(board); persist(true); };
-  $$("[data-bg]").forEach((x) => x.onclick = () => setBg(x.dataset.bg === "none" ? null : { kind: "preset", value: x.dataset.bg }));
+  $$("[data-bg]").forEach((x) => x.onclick = () => { setBg(x.dataset.bg === "none" ? null : { kind: "preset", value: x.dataset.bg }); $$("[data-bg]").forEach((y) => y.classList.toggle("sel", y === x)); });
   $("#bgcolor").onchange = (e) => setBg({ kind: "color", value: e.target.value });
   $("#bgurl").onchange = (e) => { const v = e.target.value.trim(); if (/^https:\/\//.test(v)) setBg({ kind: "image", value: v }); else if (v) toast("Bitte eine https-Adresse"); };
   $("#bgfile").onchange = async (e) => { const file = e.target.files[0]; if (!file) return; try { setBg({ kind: "image", value: await shrinkImage(file) }); toast("Hintergrund gesetzt"); } catch (err) { toast(err.message); } };
