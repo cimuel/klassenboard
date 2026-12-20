@@ -270,3 +270,22 @@ body.bg-dark .muted.center, body.bg-dark .wrap > .row label, body.bg-dark .credi
 .bgpicker { margin: .3em 0 .2em; }
 .bgopt.sel .bgprev { outline: 3px solid var(--accent); outline-offset: 2px; }
 .bgprev { width: 5.4em; height: 3.6em; }
+
+/* Visuelle Uhr */
+.dialwrap { display: grid; justify-items: center; }
+.dial { width: min(100%, 380px); height: auto; touch-action: none; user-select: none; }
+.dial.draggable { cursor: grab; }
+.dialface { fill: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+.wedge { fill: var(--accent); transition: fill .3s; }
+.dial.low .wedge { fill: var(--warn); }
+.dial.over .dialface { fill: color-mix(in srgb, var(--bad) 25%, var(--card)); animation: blink .8s infinite; }
+.ticks line { stroke: var(--fg); }
+.labels text { fill: var(--fg); font-size: 17px; font-weight: 700; text-anchor: middle; font-family: inherit; }
+.hub { fill: var(--fg); }
+.small-timer { font-size: clamp(2em, 8vw, 3em); padding: 0; }
+.present .dial { width: min(100%, 520px); }
+
+.wordinputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(9em, 1fr)); gap: .4em; margin: .4em 0 .6em; }
+.cloud { min-height: 6em; padding: 1em .5em; gap: .2em 1em; }
+.cloud span { font-weight: 700; line-height: 1.1; }
+.present .cloud { font-size: 1.6em; }

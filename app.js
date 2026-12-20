@@ -211,7 +211,7 @@ const BLOCKS = {
   task: { label: "Aufgabe", icon: "✎", make: () => ({ title: "Aufgabe 1", md: "Berechne $$\\int_0^1 x^2\\,dx$$" }) },
   todo: { label: "ToDo-Liste", icon: "☑", make: () => ({ title: "Auftrag", items: [{ id: uid(), text: "Theorie lesen" }] }) },
   poll: { label: "Umfrage", icon: "📊", make: () => ({ question: "Was ist $\\sqrt{16}$?", kind: "single", options: [{ id: uid(), text: "2" }, { id: uid(), text: "4" }, { id: uid(), text: "8" }], open: false, reveal: false, round: 1, correct: [], showCorrect: false, min: 1, max: 5 }) },
-  timer: { label: "Timer", icon: "⏱", make: () => ({ label: "Arbeitszeit", seconds: 600, endsAt: null, paused: null, studentTimer: true }) },
+  timer: { label: "Timer", icon: "⏱", make: () => ({ label: "Arbeitszeit", seconds: 600, endsAt: null, paused: null, studentTimer: true, style: "visual" }) },
   chart: { label: "Diagramm", icon: "📈", make: () => ({ title: "", kind: "function", functions: "x^2\n2x+1", xmin: -5, xmax: 5, ymin: "", ymax: "", labels: "Mo; Di; Mi", values: "Reihe A: 3; 5; 2", xlabel: "", ylabel: "" }) },
   groups: { label: "Gruppen", icon: "👥", make: () => ({ title: "Gruppen", mode: "size", n: 3, classId: "", groups: [], publishNames: false }) },
   image: { label: "Bild", icon: "🖼", make: () => ({ url: "", caption: "" }) },
@@ -267,7 +267,8 @@ function blockHTML(b, role, code) {
     }
     case "timer": {
       return `<div class="tasktitle">${esc(b.label)}</div>
-        <div class="timer" data-timer="${b.id}">${fmtTime(b.seconds)}</div>
+        ${b.style === "visual" ? dialSVG(b, T && !b.endsAt) : ""}
+        <div class="timer ${b.style === "visual" ? "small-timer" : ""}" data-timer="${b.id}">${fmtTime(b.seconds)}</div>
         ${T ? `<div class="row center">
             ${b.endsAt ? `<button class="btn" data-act="tpause">⏸ Pause</button>` : `<button class="btn primary" data-act="tstart">▶ ${b.paused != null ? "Weiter" : "Start für alle"}</button>`}
             <button class="btn" data-act="treset">↺ Zurücksetzen</button>
@@ -288,7 +289,10 @@ function blockHTML(b, role, code) {
           body += `<div class="scale">${range(+b.min || 1, +b.max || 5).map((v) => `<button class="opt ${mine?.value === v ? "sel" : ""}" data-scale="${v}" ${b.open ? "" : "disabled"}>${v}</button>`).join("")}</div>
           ${b.open ? `<button class="btn primary" data-act="vote">${mine ? "Antwort ändern" : "Abschicken"}</button>` : ""}`;
         } else {
-          body += b.open ? `<div class="row"><input data-text maxlength="120" placeholder="Deine Antwort" value="${esc(mine?.text || "")}"><button class="btn primary" data-act="vote">${mine ? "Ändern" : "Senden"}</button></div>` : (mine ? `<p>Deine Antwort: <b>${esc(mine.text)}</b></p>` : "");
+          const n = Math.max(1, Math.min(5, +b.perPerson || 1));
+          const prev = mine ? (mine.texts || [mine.text]) : [];
+          body += b.open ? `<div class="wordinputs">${Array.from({ length: n }, (_, k) => `<input data-text maxlength="40" placeholder="${n > 1 ? `Wort ${k + 1}` : "Deine Antwort"}" value="${esc(prev[k] || "")}">`).join("")}</div>
+            <button class="btn primary" data-act="vote">${mine ? "Ändern" : "Senden"}</button>` : (mine ? `<p>Deine Antwort: <b>${esc(prev.join(", "))}</b></p>` : "");
         }
         if (mine && b.open) body += `<p class="muted small">✓ Antwort gesendet</p>`;
         body += `<div class="results" ${b.reveal ? "" : "hidden"}></div>`;
@@ -309,6 +313,30 @@ function blockHTML(b, role, code) {
 const safeURL = (u) => /^https?:\/\//i.test(u || "") ? u : "#";
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 const range = (a, b) => { const r = []; for (let i = a; i <= b && r.length < 11; i++) r.push(i); return r; };
+
+// Visuelle Uhr (Zifferblatt 0–60 min, rote Fläche läuft gegen den Uhrzeigersinn ab)
+const DIAL_R = 100;
+function wedgePath(min) {
+  const m = Math.max(0, Math.min(60, min));
+  if (m >= 59.999) return `M0 ${-DIAL_R}A${DIAL_R} ${DIAL_R} 0 1 0 0 ${DIAL_R}A${DIAL_R} ${DIAL_R} 0 1 0 0 ${-DIAL_R}Z`;
+  if (m <= 0) return "";
+  const a = (m / 60) * 2 * Math.PI;
+  const x = -DIAL_R * Math.sin(a), y = -DIAL_R * Math.cos(a);
+  return `M0 0L0 ${-DIAL_R}A${DIAL_R} ${DIAL_R} 0 ${m > 30 ? 1 : 0} 0 ${x.toFixed(2)} ${y.toFixed(2)}Z`;
+}
+function dialSVG(b, draggable) {
+  let ticks = "", labels = "";
+  for (let i = 0; i < 60; i++) {
+    const a = (i / 60) * 2 * Math.PI, big = i % 5 === 0;
+    const r1 = DIAL_R + 6, r2 = DIAL_R + (big ? 18 : 12);
+    ticks += `<line x1="${(-r1 * Math.sin(a)).toFixed(1)}" y1="${(-r1 * Math.cos(a)).toFixed(1)}" x2="${(-r2 * Math.sin(a)).toFixed(1)}" y2="${(-r2 * Math.cos(a)).toFixed(1)}" stroke-width="${big ? 2.5 : 1.3}"/>`;
+    if (big) labels += `<text x="${(-(DIAL_R + 34) * Math.sin(a)).toFixed(1)}" y="${(-(DIAL_R + 34) * Math.cos(a) + 6).toFixed(1)}">${i}</text>`;
+  }
+  return `<div class="dialwrap"><svg class="dial ${draggable ? "draggable" : ""}" data-dial="${b.id}" viewBox="-150 -150 300 300" role="img" aria-label="Visuelle Uhr">
+    <circle r="${DIAL_R}" class="dialface"/><path class="wedge" d="${wedgePath(b.seconds / 60)}"/>
+    <g class="ticks">${ticks}</g><g class="labels">${labels}</g><circle r="6" class="hub"/></svg>
+    ${draggable ? `<div class="muted small center">Ziehe auf der Uhr, um die Zeit einzustellen</div>` : ""}</div>`;
+}
 
 // Timer-Logik (geteilt: endsAt im Board; persönlich: im Speicher)
 const myTimers = {};
@@ -340,6 +368,12 @@ function startTicker(getBoard) {
       el.classList.toggle("low", !!running && rem > 0 && rem <= 10);
       const key = b.id + ":" + (b.endsAt || myTimers[b.id]?.endsAt);
       if (over && !rang.has(key)) { rang.add(key); beep(); }
+      const dial = $(`[data-dial="${b.id}"]`);
+      if (dial && !dial.dataset.dragging) {
+        const w = $(".wedge", dial); w.setAttribute("d", wedgePath(rem / 60));
+        dial.classList.toggle("low", !!running && rem > 0 && rem <= 60);
+        dial.classList.toggle("over", !!over);
+      }
     }
   }, 250);
   cleanup.push(() => clearInterval(iv));
@@ -393,7 +427,11 @@ function hydrate(el, b, role, code, opts) {
       });
       $("[data-act=vote]", el)?.addEventListener("click", async (ev) => {
         let answer;
-        if (b.kind === "text") { const t = $("[data-text]", el).value.trim(); if (!t) return toast("Bitte etwas eingeben"); answer = { text: t }; }
+        if (b.kind === "text") {
+          const ts = $$("[data-text]", el).map((i) => i.value.trim()).filter(Boolean);
+          if (!ts.length) return toast("Bitte etwas eingeben");
+          answer = ts.length === 1 ? { text: ts[0] } : { texts: ts };
+        }
         else if (b.kind === "scale") { if (scale == null) return toast("Bitte einen Wert wählen"); answer = { value: scale }; }
         else { if (!sel.size) return toast("Bitte eine Antwort wählen"); answer = { ids: [...sel] }; }
         ev.target.disabled = true;
@@ -405,6 +443,29 @@ function hydrate(el, b, role, code, opts) {
       });
     }
   } else if (opts.update) {
+    const dial = $(".dial.draggable", el);
+    if (dial) {
+      const minutesAt = (ev) => {
+        const r = dial.getBoundingClientRect();
+        const dx = ev.clientX - (r.left + r.width / 2), dy = ev.clientY - (r.top + r.height / 2);
+        let a = Math.atan2(-dx, -dy); if (a < 0) a += 2 * Math.PI;
+        let m = Math.round((a / (2 * Math.PI)) * 60); if (m === 0 && dx > 0) m = 60;
+        return Math.max(1, Math.min(60, m));
+      };
+      let m = null;
+      const move = (ev) => {
+        m = minutesAt(ev);
+        $(".wedge", dial).setAttribute("d", wedgePath(m));
+        const t = $("[data-timer]", el); if (t) t.textContent = fmtTime(m * 60);
+      };
+      dial.addEventListener("pointerdown", (ev) => { dial.dataset.dragging = 1; dial.setPointerCapture(ev.pointerId); move(ev); ev.preventDefault(); });
+      dial.addEventListener("pointermove", (ev) => { if (dial.dataset.dragging) move(ev); });
+      const end = () => {
+        if (!dial.dataset.dragging) return; delete dial.dataset.dragging;
+        if (m != null) opts.update(b.id, (x) => { x.seconds = m * 60; x.paused = null; x.endsAt = null; }, true);
+      };
+      dial.addEventListener("pointerup", end); dial.addEventListener("pointercancel", end);
+    }
     const act = (name, fn) => $$(`[data-act=${name}]`, el).forEach((x) => x.onclick = () => opts.update(b.id, fn, true));
     act("tstart", (x) => { x.endsAt = Date.now() + (x.paused ?? x.seconds) * 1000; x.paused = null; });
     act("tpause", (x) => { x.paused = Math.max(0, (x.endsAt - Date.now()) / 1000); x.endsAt = null; });
@@ -661,6 +722,7 @@ function editorForm(b, code) {
       ${(b.items || []).map((i) => `<div class="row optrow"><button class="stickerpick" data-pickitem="${i.id}" title="Symbol wählen">${i.icon ? stickerImg(i.icon) : "＋"}</button><input data-item="${i.id}" value="${esc(i.text)}"><button class="icon" data-itemup="${i.id}" title="nach oben">▲</button><button class="icon danger" data-delitem="${i.id}">✕</button></div>`).join("")}
       <button class="btn ghost" data-additem>+ Aufgabe</button></div>`;
     case "timer": return `<div class="row wrap-row">${f("Bezeichnung", "label", b.label)}
+      <label class="fld small-fld"><span>Darstellung</span><select data-f="style"><option value="visual" ${b.style === "visual" ? "selected" : ""}>Visuelle Uhr</option><option value="digital" ${b.style !== "visual" ? "selected" : ""}>Nur Ziffern</option></select></label>
       <label class="fld small-fld"><span>Minuten</span><input type="number" min="0" step="0.5" data-f="minutes" value="${b.seconds / 60}"></label>
       <label class="chk"><input type="checkbox" data-f="studentTimer" ${b.studentTimer ? "checked" : ""}> SuS dürfen eigenen Timer starten</label></div>`;
     case "groups": {
@@ -698,6 +760,8 @@ function editorForm(b, code) {
         ${(b.options || []).map((o) => `<div class="row optrow"><input type="checkbox" data-correct="${o.id}" ${b.correct?.includes(o.id) ? "checked" : ""} title="richtig"><input data-option="${o.id}" value="${esc(o.text)}"><button class="icon danger" data-delopt="${o.id}">✕</button></div>`).join("")}
         <button class="btn ghost" data-addopt>+ Antwort</button></div>` : ""}
       ${b.kind === "scale" ? `<div class="row wrap-row">${f("von", "min", b.min, 'type="number" class="num"')}${f("bis", "max", b.max, 'type="number" class="num"')}</div>` : ""}
+      ${b.kind === "text" ? `<label class="fld small-fld"><span>Wörter pro Person</span><select data-f="perPerson">${[1, 2, 3, 5].map((v) => `<option ${(+b.perPerson || 1) === v ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+        <p class="muted small">Gleiche Wörter werden zusammengezählt und grösser dargestellt (Gross-/Kleinschreibung egal).</p>` : ""}
       ${help}`;
   }
   return "";

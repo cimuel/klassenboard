@@ -195,7 +195,7 @@ export function tally(poll, votes) {
   const texts = []; const nums = [];
   for (const v of vs) {
     const a = v.answer || {};
-    if (poll.kind === "text") { if (a.text) texts.push(a.text); }
+    if (poll.kind === "text") { (a.texts || [a.text]).forEach((t) => { if (t) texts.push(String(t).slice(0, 60)); }); }
     else if (poll.kind === "scale") { if (typeof a.value === "number") nums.push(a.value); }
     else (a.ids || []).forEach((id) => { if (id in counts) counts[id]++; });
   }
