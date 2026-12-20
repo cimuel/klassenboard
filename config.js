@@ -9,10 +9,10 @@ window.KB_CONFIG = {
 
   // Aus der Firebase-Konsole: Projekteinstellungen > Allgemein > Meine Apps > Web-App > Konfiguration
   FIREBASE: {
-    apiKey: "",
-    authDomain: "",
-    projectId: "",
-    appId: ""
+    apiKey: "AIzaSyBdAxVGDcdEpcR779UsjsY_0thHVpZ4D6A",
+    authDomain: "klassenboard-e72eb.firebaseapp.com",
+    projectId: "klassenboard-e72eb",
+    appId: "1:875244515053:web:9a39a918f44a70eae8a6e4"
   },
 
   // Nur nötig, wenn die App woanders liegt als der Schulserver (sonst leer lassen)
