@@ -35,6 +35,18 @@ service cloud.firestore {
       }
     }
 
+    // Klassenzimmer: fester Code, zeigt das gerade geteilte Board
+    match /rooms/{room} {
+      allow read: if true;
+      allow create: if isTeacher() && room.matches('^[A-Z0-9]{5}$')
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.keys().hasOnly(['owner', 'board', 'updatedAt']);
+      allow update: if isTeacher() && resource.data.owner == request.auth.uid
+        && request.resource.data.owner == resource.data.owner
+        && request.resource.data.keys().hasOnly(['owner', 'board', 'updatedAt']);
+      allow delete: if isTeacher() && resource.data.owner == request.auth.uid;
+    }
+
     // Ordner und Einstellungen der LP (nur sie selbst)
     match /teachers/{uid} {
       allow read, write: if isTeacher() && request.auth.uid == uid;

@@ -15,6 +15,7 @@ export function createSelfhost(base) {
     if (!r.ok) { const e = new Error(j.error || "Serverfehler " + r.status); e.status = r.status; throw e; }
     return j;
   }
+  const roomTok = (r) => localStorage.getItem("kb:roomtoken:" + r);
   // Ein EventSource pro Board, mehrere Abonnenten
   const streams = {};
   function stream(code) {
@@ -57,6 +58,27 @@ export function createSelfhost(base) {
     },
     async saveBoard(code, data) { await api("PUT", "/boards/" + code, { data }, keys.token(code)); keys.setTitle(code, data.title); },
     async deleteBoard(code) { await api("DELETE", "/boards/" + code, null, keys.token(code)); keys.remove(code); },
+    async createRoom() {
+      try {
+        const { code, token } = await api("POST", "/rooms", {});
+        localStorage.setItem("kb:roomtoken:" + code, token); return code;
+      } catch (e) {
+        if (e.status === 401) { const pw = prompt("Passwort zum Erstellen (vom Schulserver):"); if (pw) { localStorage.setItem("kb:createpw", pw); return this.createRoom(); } }
+        throw e;
+      }
+    },
+    async getRoom(r) { return await api("GET", "/rooms/" + r); },
+    async setRoomBoard(r, board) {
+      const headers = { "Content-Type": "application/json", "X-Board-Token": roomTok(r) || "" };
+      const res = await fetch(base + "/api/rooms/" + r, { method: "PUT", headers, body: JSON.stringify({ board }) });
+      if (!res.ok) throw new Error("Klassenzimmer konnte nicht aktualisiert werden");
+    },
+    subscribeRoom(r, cb) {
+      const es = new EventSource(base + "/api/rooms/" + r + "/events");
+      es.addEventListener("room", (e) => cb(JSON.parse(e.data)));
+      es.addEventListener("missing", () => cb(null));
+      return () => es.close();
+    },
     async getBoard(code) { const r = await api("GET", "/boards/" + code); return r ? r.data : null; },
     subscribeBoard(code, cb) { return sub(code, (ev, d) => { if (ev === "board") cb(d); if (ev === "deleted") cb(null); }); },
     async castVote(code, pollId, round, answer) {

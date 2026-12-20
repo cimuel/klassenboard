@@ -1,5 +1,5 @@
 // Demo: alles im Browser (localStorage). Synchronisiert nur Tabs auf demselben Gerät.
-import { newCode, uid, deviceId, keyring, openPolls } from "./common.js";
+import { newCode, newRoomCode, uid, deviceId, keyring, openPolls } from "./common.js";
 
 export function createDemo() {
   const keys = keyring("demo");
@@ -40,6 +40,14 @@ export function createDemo() {
       keys.remove(code); send({ kind: "board", code });
     },
     async getBoard(code) { return read("kbdemo:board:" + code, null); },
+    // Klassenzimmer: zeigt immer das gerade geteilte Board
+    async createRoom() { const r = newRoomCode(); localStorage.setItem("kbdemo:room:" + r, JSON.stringify({ board: null })); return r; },
+    async getRoom(r) { return read("kbdemo:room:" + r, null); },
+    async setRoomBoard(r, board) { localStorage.setItem("kbdemo:room:" + r, JSON.stringify({ board })); send({ kind: "room", code: r }); },
+    subscribeRoom(r, cb) {
+      const fn = (m) => { if (m.kind === "room" && m.code === r) cb(read("kbdemo:room:" + r, null)); };
+      listeners.add(fn); cb(read("kbdemo:room:" + r, null)); return () => listeners.delete(fn);
+    },
     subscribeBoard(code, cb) {
       const fn = async (m) => { if (m.kind === "board" && m.code === code) cb(await this.getBoard(code)); };
       listeners.add(fn); return () => listeners.delete(fn);

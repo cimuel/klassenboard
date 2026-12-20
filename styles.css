@@ -261,3 +261,7 @@ body.bg-dark .muted.center, body.bg-dark .wrap > .row label, body.bg-dark .credi
   .folder { flex: none; padding: .5em .7em; }
   .folder span { overflow: visible; }
 }
+
+/* Klassenzimmer */
+.roomcard { display: flex; gap: 1em; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: .6em; border-left: 5px solid var(--accent); }
+.roomcard .bigcode { font-size: 1.3em; }

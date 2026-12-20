@@ -22,14 +22,19 @@ let cleanup = [];
 function teardown() { cleanup.forEach((f) => { try { f(); } catch {} }); cleanup = []; }
 
 // ------------------------------------------------------------- Router
+let firstRoute = true;
 function route() {
   teardown();
   applyBackground(null);
   const q = new URLSearchParams(location.search).get("b");
   if (q && !location.hash) { location.replace(`#/join/${q.toUpperCase()}`); return; }
+  const savedRoom = ls.get("kb:room", "");
+  if (firstRoute && savedRoom && !location.hash.replace(/^#\/?/, "")) { firstRoute = false; location.replace(`#/room/${savedRoom}`); return; }
+  firstRoute = false;
   const parts = location.hash.replace(/^#\/?/, "").split("/");
   document.body.className = "";
-  if (parts[0] === "join" && parts[1]) return studentView(parts[1].toUpperCase());
+  if (parts[0] === "join" && parts[1]) return parts[1].length === 5 ? location.replace(`#/room/${parts[1].toUpperCase()}`) : studentView(parts[1].toUpperCase());
+  if (parts[0] === "room" && parts[1]) return roomView(parts[1].toUpperCase());
   if (parts[0] === "lp" && parts[1]) return editorView(parts[1].toUpperCase());
   if (parts[0] === "lp") return teacherHome();
   if (parts[0] === "show" && parts[1]) return presenterView(parts[1].toUpperCase());
@@ -42,7 +47,7 @@ const demoBanner = () => store.mode === "demo"
 
 // ------------------------------------------------------------- Start
 function home() {
-  const last = ls.get("kb:lastjoin", "");
+  const last = ls.get("kb:room", "") || ls.get("kb:lastjoin", "");
   app.innerHTML = `${demoBanner()}
   <main class="home">
     <div class="logo">▦</div>
@@ -58,7 +63,7 @@ function home() {
   $("#join").onsubmit = (e) => {
     e.preventDefault();
     const c = $("#code").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-    if (c) location.hash = `#/join/${c}`;
+    if (c) location.hash = c.length === 5 ? `#/room/${c}` : `#/join/${c}`;
   };
 }
 
@@ -91,6 +96,12 @@ async function teacherHome() {
       ${curF ? `<div class="row folderhead">${folderIcon(curF.color)}<h2>${esc(curF.name)}</h2>
         <span class="colors">${FOLDER_COLORS.map((c) => `<button class="swatch ${c === curF.color ? "sel" : ""}" style="background:${c}" data-color="${c}" title="Farbe"></button>`).join("")}</span>
         <button class="btn ghost small" id="renfolder">Umbenennen</button><button class="btn ghost small danger" id="delfolder">Ordner löschen</button></div>` : ""}
+      <div class="card roomcard">${prefs.room
+        ? `<div><b>🏫 Dein Klassenzimmer-Code: <span class="mono bigcode">${prefs.room}</span></b>
+            <div class="small muted">SuS scannen ihn einmal. Danach zeigt ihre App beim Öffnen automatisch das Board, das du gerade teilst.</div></div>
+            <button class="btn" id="roomqr">QR anzeigen</button>`
+        : `<div><b>🏫 Klassenzimmer-Code</b><div class="small muted">Ein fester Code für alle Klassen: SuS öffnen die App und sehen sofort dein gerade geteiltes Board, ohne jedes Mal einen neuen Code.</div></div>
+            <button class="btn primary" id="mkroom">Erstellen</button>`}</div>
       <div class="row"><input id="newtitle" placeholder="Titel, z.B. 3a Mathe – Funktionen"><button id="create" class="btn primary">+ Neues Board</button></div>
       <div class="boardlist">${shown.length ? shown.map((b) => `
         <div class="card boarditem">
@@ -111,6 +122,16 @@ async function teacherHome() {
     </main>
   </div>`;
   $$("[data-folder]").forEach((x) => x.onclick = () => { ls.set("kb:folder", x.dataset.folder); teacherHome(); });
+  $("#mkroom")?.addEventListener("click", async () => {
+    try { prefs.room = await store.createRoom(); await savePrefs(); } catch (e) { toast(e.message, 5000); }
+  });
+  $("#roomqr")?.addEventListener("click", () => {
+    const m = document.createElement("div"); m.className = "modal";
+    m.innerHTML = `<div class="card modalbox"><h2>🏫 Klassenzimmer</h2><div class="qr">${qrSVG(joinURL(prefs.room), 7)}</div>
+      <p>Code: <b class="mono bigcode">${prefs.room}</b></p><input readonly value="${esc(joinURL(prefs.room))}" class="mono small" onclick="this.select()">
+      <div class="row center"><button class="btn" data-close>Schliessen</button></div></div>`;
+    document.body.appendChild(m); m.onclick = (e) => { if (e.target === m || e.target.dataset.close !== undefined) m.remove(); };
+  });
   $("#newfolder").onclick = () => {
     const name = prompt("Name des Ordners, z.B. Kinematik:"); if (!name) return;
     const id = uid(); prefs.folders.push({ id, name, color: FOLDER_COLORS[prefs.folders.length % FOLDER_COLORS.length] });
@@ -406,16 +427,28 @@ function updateResults(el, b, votes) {
   r.innerHTML = resultsHTML(b, tally(b, votes));
 }
 
+// Klassenzimmer der LP (fester Code). Teilen eines Boards stellt das Klassenzimmer darauf um.
+async function myRoom() { try { return (await store.getPrefs()).room || null; } catch { return null; } }
+async function syncRoom(room, code, live, roomBoard) {
+  if (!room) return;
+  try {
+    if (live) await store.setRoomBoard(room, code);
+    else if (roomBoard === code) await store.setRoomBoard(room, null);
+  } catch (e) { toast("Klassenzimmer: " + e.message); }
+}
+
 // Gut sichtbare Anzeige, ob SuS das Board gerade sehen
-function liveBar(el, board, toggle) {
+function liveBar(el, board, toggle, roomInfo) {
   if (!el) return;
   const live = board.live !== false;
   const visible = board.blocks.filter((b) => !b.hidden).length;
+  const ri = roomInfo || {};
+  const roomTxt = ri.room ? (ri.here ? ` · Klassenzimmer 🏫 ${ri.room} zeigt dieses Board` : ` · Klassenzimmer 🏫 ${ri.room} zeigt ein anderes Board`) : "";
   document.body.classList.toggle("is-live", live);
   document.body.classList.toggle("is-private", !live);
   el.className = "livebar " + (live ? "live" : "private");
   el.innerHTML = live
-    ? `<span class="dot"></span><b>LIVE</b><span>SuS sehen dieses Board (${visible} von ${board.blocks.length} Blöcken sichtbar)</span><button class="btn">⏸ Teilen beenden</button>`
+    ? `<span class="dot"></span><b>LIVE</b><span>SuS sehen dieses Board (${visible} von ${board.blocks.length} Blöcken sichtbar)${roomTxt}</span><button class="btn">⏸ Teilen beenden</button>`
     : `<span class="dot"></span><b>NICHT GETEILT</b><span>SuS sehen nur einen Wartebildschirm</span><button class="btn primary">▶ Mit SuS teilen</button>`;
   $("button", el).onclick = toggle;
 }
@@ -425,14 +458,50 @@ function joinError(msg) {
 }
 
 // ------------------------------------------------------------- SuS-Ansicht
-async function studentView(code) {
+const roomHeader = (room, title) => `<header class="bar"><button class="btn ghost" data-leave title="Klassenzimmer verlassen">←</button><h1 id="btitle">${esc(title)}</h1><span class="code mono" title="Klassenzimmer">🏫 ${room}</span></header>`;
+function wireLeave(room) {
+  $("[data-leave]")?.addEventListener("click", () => {
+    if (!confirm(`Klassenzimmer ${room} verlassen? Beim nächsten Öffnen musst du den Code neu eingeben.`)) return;
+    ls.del("kb:room"); location.hash = "#/";
+  });
+}
+
+// Klassenzimmer: folgt automatisch dem Board, das die LP gerade teilt
+async function roomView(room) {
+  app.innerHTML = `<main class="home"><p class="muted">Verbinde mit Klassenzimmer ${esc(room)} …</p></main>`;
+  try { await store.ready(); } catch (e) { return joinError("Verbindung fehlgeschlagen: " + e.message); }
+  let current, inner = [], seq = 0, known = false;
+  const stopInner = () => { inner.forEach((fn) => { try { fn(); } catch {} }); inner = []; };
+  const waiting = () => {
+    applyBackground(null); document.body.className = "student";
+    app.innerHTML = `${demoBanner()}${roomHeader(room, "Klassen-Board")}<main class="wrap"><div class="waiting card"><div class="pulse">⏸</div><h2>Gerade nichts geteilt</h2>
+      <p class="muted">Sobald die Lehrperson ein Board teilt, erscheint es hier automatisch. Du musst nichts tun.</p></div></main>`;
+    wireLeave(room);
+  };
+  const show = async (code) => {
+    const my = ++seq; stopInner();
+    if (!code) return waiting();
+    const before = cleanup.length;
+    await studentView(code, room);
+    const added = cleanup.splice(before);
+    if (my !== seq) added.forEach((fn) => fn()); else inner = added;
+  };
+  cleanup.push(store.subscribeRoom(room, (r) => {
+    if (!r) { if (!known) { ls.del("kb:room"); joinError(`Kein Klassenzimmer mit Code „${room}“ gefunden.`); } return; }
+    if (!known) { known = true; ls.set("kb:room", room); }
+    if (r.board !== current) { current = r.board; show(current); }
+  }));
+  cleanup.push(() => { seq++; stopInner(); });
+}
+
+async function studentView(code, room) {
   app.innerHTML = `<main class="home"><p class="muted">Lade Board ${esc(code)} …</p></main>`;
   let board, votes = [];
   try { board = await store.getBoard(code); } catch (e) { return joinError("Verbindung fehlgeschlagen: " + e.message); }
   if (!board) return joinError(`Kein Board mit Code „${code}“ gefunden.`);
-  ls.set("kb:lastjoin", code);
+  if (!room) ls.set("kb:lastjoin", code);
   document.body.className = "student";
-  app.innerHTML = `${demoBanner()}<header class="bar"><a href="#/" class="btn ghost" title="Verlassen">←</a><h1 id="btitle"></h1><span class="code mono">${code}</span></header>
+  app.innerHTML = `${demoBanner()}${room ? roomHeader(room, "") : `<header class="bar"><a href="#/" class="btn ghost" title="Verlassen">←</a><h1 id="btitle"></h1><span class="code mono">${code}</span></header>`}
     <main class="wrap"><div id="blocks" class="blocks"></div><p class="muted small center" id="status"></p></main>`;
   const container = $("#blocks");
   const opts = { votes: () => votes, rerender: () => draw() };
@@ -449,7 +518,8 @@ async function studentView(code) {
     if (!board.blocks.some((b) => !b.hidden)) container.innerHTML = `<div class="waiting card"><p class="muted">Die Lehrperson hat noch nichts sichtbar gemacht.</p></div>`;
   };
   draw();
-  cleanup.push(store.subscribeBoard(code, (nb) => { if (nb) { board = nb; draw(); } else joinError("Das Board wurde gelöscht."); }));
+  if (room) wireLeave(room);
+  cleanup.push(store.subscribeBoard(code, (nb) => { if (nb) { board = nb; draw(); } else if (!room) joinError("Das Board wurde gelöscht."); }));
   cleanup.push(store.subscribeVotes(code, (v) => { votes = v; $$(".type-poll", container).forEach((el) => { const b = board.blocks.find((x) => x.id === el.dataset.id); if (b) updateResults(el, b, votes); }); }));
   startTicker(() => board);
 }
@@ -465,6 +535,7 @@ async function editorView(code) {
     ? "Auf diesem Gerät hast du keinen Schlüssel für dieses Board. Importiere ihn unter „Meine Boards“."
     : "Dieses Board gehört einem anderen Konto.");
   let votes = [], editing = new Set(), saveT = null;
+  const room = await myRoom(); let roomBoard = null;
   document.body.className = "teacher";
   app.innerHTML = `${demoBanner()}
   <div class="sticky"><header class="bar">
@@ -515,7 +586,10 @@ async function editorView(code) {
       </span></div>${editing.has(b.id) ? `<div class="editor">${editorForm(b, code)}</div>` : ""}`,
   };
   const draw = () => {
-    liveBar($("#livebar"), board, () => { board.live = board.live === false; draw(); persist(true); });
+    liveBar($("#livebar"), board, () => {
+      board.live = board.live === false; draw(); persist(true);
+      syncRoom(room, code, board.live !== false, roomBoard);
+    }, { room, here: roomBoard === code });
     renderBlocks(container, board, "teacher", code, opts);
     $$(".block", container).forEach((el) => {
       if (el.dataset.wired) return; el.dataset.wired = 1;
@@ -556,7 +630,8 @@ async function editorView(code) {
     board.blocks.push(b); editing.add(b.id); draw(); persist(true);
     $(`.block[data-id="${b.id}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   });
-  $("#share").onclick = () => shareModal(code);
+  $("#share").onclick = () => shareModal(code, room);
+  if (room) cleanup.push(store.subscribeRoom(room, (r) => { roomBoard = r?.board || null; liveBar($("#livebar"), board, $("#livebar button")?.onclick, { room, here: roomBoard === code }); }));
   cleanup.push(store.subscribeVotes(code, (v) => { votes = v; $$(".type-poll", container).forEach((el) => { const b = board.blocks.find((x) => x.id === el.dataset.id); if (b) updateResults(el, b, votes); }); }));
   startTicker(() => board);
 }
@@ -717,13 +792,14 @@ function qrSVG(text, cell = 6) {
   const q = window.qrcode(0, "M"); q.addData(text); q.make();
   return q.createSvgTag(cell, 2);
 }
-function shareModal(code) {
-  const url = joinURL(code);
+function shareModal(code, room) {
+  const url = joinURL(room || code);
   const m = document.createElement("div"); m.className = "modal";
   m.innerHTML = `<div class="card modalbox">
-    <h2>SuS beitreten lassen</h2>
+    <h2>${room ? "🏫 Klassenzimmer" : "SuS beitreten lassen"}</h2>
     <div class="qr">${qrSVG(url, 7)}</div>
-    <p>Code: <b class="mono bigcode">${code}</b></p>
+    <p>Code: <b class="mono bigcode">${room || code}</b></p>
+    ${room ? `<p class="small muted">SuS scannen diesen Code nur einmal. Danach zeigt die App immer das Board, das du gerade teilst.<br>Nur dieses Board: Code <b class="mono">${code}</b></p>` : ""}
     <input readonly value="${esc(url)}" class="mono small" onclick="this.select()">
     <div class="row center"><button class="btn primary" data-copy>Link kopieren</button><button class="btn" data-close>Schliessen</button></div>
     ${store.mode === "demo" ? `<p class="demo small">Demo-Modus: Der Link funktioniert nur auf diesem Gerät.</p>` : ""}
@@ -739,12 +815,13 @@ async function presenterView(code) {
   let board = await store.getBoard(code).catch(() => null);
   if (!board) return joinError("Board nicht gefunden.");
   const token = await store.canEdit(code);
+  const room = token ? await myRoom() : null; let roomBoard = null;
   let votes = [];
   document.body.className = "present";
   app.innerHTML = `<div class="sticky"><header class="bar presentbar">
       ${token ? `<a href="#/lp/${code}" class="btn ghost">✎</a>` : `<a href="#/" class="btn ghost">←</a>`}
       <h1 id="btitle"></h1>
-      <div class="joininfo"><div><div class="small muted">Beitreten mit Code</div><div class="mono bigcode">${code}</div></div><div class="qrmini" title="Gross anzeigen">${qrSVG(joinURL(code), 3)}</div>
+      <div class="joininfo"><div><div class="small muted">${room ? "Klassenzimmer-Code" : "Beitreten mit Code"}</div><div class="mono bigcode">${room || code}</div></div><div class="qrmini" title="Gross anzeigen">${qrSVG(joinURL(room || code), 3)}</div>
       <button class="btn ghost" id="fs" title="Vollbild">⛶</button></div>
     </header>${token ? `<div id="livebar"></div>` : ""}</div><main class="wrap wide"><div id="blocks" class="blocks grid"></div></main>`;
   const container = $("#blocks");
@@ -755,11 +832,15 @@ async function presenterView(code) {
     $("#btitle").textContent = board.title;
     document.documentElement.style.setProperty("--accent", board.accent || "#2563eb");
     applyBackground(board);
-    if (token) liveBar($("#livebar"), board, () => { board.live = board.live === false; board.updatedAt = Date.now(); draw(); save(); });
+    if (token) liveBar($("#livebar"), board, () => {
+      board.live = board.live === false; board.updatedAt = Date.now(); draw(); save();
+      syncRoom(room, code, board.live !== false, roomBoard);
+    }, { room, here: roomBoard === code });
     renderBlocks(container, { ...board, blocks: board.blocks.filter((b) => !b.hidden) }, token ? "present" : "student", code, opts);
   };
   draw();
-  $(".qrmini").onclick = () => shareModal(code);
+  $(".qrmini").onclick = () => shareModal(code, room);
+  if (room) cleanup.push(store.subscribeRoom(room, (r) => { roomBoard = r?.board || null; draw(); }));
   $("#fs").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
   cleanup.push(store.subscribeBoard(code, (nb) => { if (nb) { board = nb; draw(); } }));
   cleanup.push(store.subscribeVotes(code, (v) => { votes = v; $$(".type-poll", container).forEach((el) => { const b = board.blocks.find((x) => x.id === el.dataset.id); if (b) updateResults(el, b, votes); }); }));

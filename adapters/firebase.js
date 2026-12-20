@@ -1,5 +1,5 @@
 // Firebase (Firestore + Auth). LP meldet sich mit E-Mail/Passwort an, SuS anonym (keine Personendaten).
-import { newCode, openPolls } from "./common.js";
+import { newCode, newRoomCode, openPolls } from "./common.js";
 
 function loadScript(src) {
   return new Promise((res, rej) => {
@@ -87,6 +87,22 @@ export function createFirebase(config) {
       const batch = db.batch(); votes.docs.forEach((d) => batch.delete(d.ref)); batch.delete(boardRef(code));
       await batch.commit();
     }),
+    createRoom: wrap(async () => {
+      await ready(); const u = needTeacher();
+      for (let i = 0; i < 5; i++) {
+        const r = newRoomCode(); const ref = db.collection("rooms").doc(r);
+        if ((await ref.get()).exists) continue;
+        await ref.set({ owner: u.uid, board: null, updatedAt: Date.now() }); return r;
+      }
+      throw new Error("Kein freier Code gefunden");
+    }),
+    getRoom: wrap(async (r) => { await ready(); const d = await db.collection("rooms").doc(r).get(); return d.exists ? { board: d.data().board || null } : null; }),
+    setRoomBoard: wrap(async (r, board) => { await ready(); needTeacher(); await db.collection("rooms").doc(r).update({ board: board || null, updatedAt: Date.now() }); }),
+    subscribeRoom(r, cb) {
+      let off = () => {}, dead = false;
+      ready().then(() => { if (!dead) off = db.collection("rooms").doc(r).onSnapshot((d) => cb(d.exists ? { board: d.data().board || null } : null), () => cb(null)); });
+      return () => { dead = true; off(); };
+    },
     getBoard: wrap(async (code) => { await ready(); const d = await boardRef(code).get(); return d.exists ? d.data().data : null; }),
     subscribeBoard(code, cb) {
       let off = () => {}, dead = false;

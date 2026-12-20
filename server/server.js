@@ -20,8 +20,10 @@ const CREATE_PASSWORD = process.env.CREATE_PASSWORD || "";
 const MAX_AGE = (+process.env.MAX_AGE_DAYS || 180) * 864e5;
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
-let db = { boards: {} }; // code -> { data, tokenHash, votes: {key: vote}, updatedAt }
+let db = { boards: {}, rooms: {} }; // code -> { data, tokenHash, votes: {key: vote}, updatedAt }
 try { db = JSON.parse(fs.readFileSync(DB_FILE, "utf8")); } catch {}
+db.rooms ||= {};
+const roomClients = {}; // room -> Set(res)
 let saveT = null;
 const persist = () => {
   clearTimeout(saveT);
@@ -50,7 +52,7 @@ function broadcast(code, event, payload) {
   const msg = `event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`;
   (clients[code] || []).forEach((res) => res.write(msg));
 }
-setInterval(() => Object.values(clients).forEach((set) => set.forEach((res) => res.write(": ping\n\n"))), 25000);
+setInterval(() => [...Object.values(clients), ...Object.values(roomClients)].forEach((set) => set.forEach((res) => res.write(": ping\n\n"))), 25000);
 
 // Einfache Begrenzung gegen Spam: max. 120 Schreibzugriffe pro Minute und IP
 const hits = new Map();
@@ -80,6 +82,7 @@ async function api(req, res, parts) {
   const ip = req.socket.remoteAddress;
   const [, code, sub, extra] = parts; // ["boards", code, sub]
   if (req.method !== "GET" && limited(ip)) return send(res, 429, { error: "Zu viele Anfragen, kurz warten" });
+  if (parts[0] === "rooms") return roomApi(req, res, code, sub);
   if (parts[0] !== "boards") return send(res, 404, { error: "Unbekannt" });
 
   if (!code && req.method === "POST") {
@@ -128,6 +131,38 @@ async function api(req, res, parts) {
     (clients[code] ||= new Set()).add(res);
     req.on("close", () => clients[code]?.delete(res));
     return;
+  }
+  send(res, 405, { error: "Nicht erlaubt" });
+}
+
+// Klassenzimmer: fester Code, zeigt immer das gerade geteilte Board
+async function roomApi(req, res, room, sub) {
+  if (!room && req.method === "POST") {
+    if (CREATE_PASSWORD && !safeEq(sha(req.headers["x-create-password"] || ""), sha(CREATE_PASSWORD)))
+      return send(res, 401, { error: "Passwort zum Erstellen nötig" });
+    let c; do c = newCode().slice(0, 5); while (db.rooms[c]);
+    const token = crypto.randomBytes(18).toString("base64url");
+    db.rooms[c] = { board: null, tokenHash: sha(token), updatedAt: Date.now() };
+    persist(); return send(res, 200, { code: c, token });
+  }
+  const r = db.rooms[room];
+  if (sub === "events" && req.method === "GET") {
+    res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive", "X-Accel-Buffering": "no" });
+    if (!r) { res.write("event: missing\ndata: null\n\n"); return res.end(); }
+    res.write(`event: room\ndata: ${JSON.stringify({ board: r.board })}\n\n`);
+    (roomClients[room] ||= new Set()).add(res);
+    req.on("close", () => roomClients[room]?.delete(res));
+    return;
+  }
+  if (!r) return send(res, 404, { error: "Klassenzimmer nicht gefunden" });
+  if (req.method === "GET") return send(res, 200, { board: r.board });
+  if (req.method === "PUT") {
+    if (!safeEq(sha(req.headers["x-board-token"] || ""), r.tokenHash)) return send(res, 403, { error: "Keine Berechtigung" });
+    const { board } = await body(req);
+    r.board = typeof board === "string" && db.boards[board] ? board : null; r.updatedAt = Date.now(); persist();
+    const msg = `event: room\ndata: ${JSON.stringify({ board: r.board })}\n\n`;
+    (roomClients[room] || []).forEach((c) => c.write(msg));
+    return send(res, 200, { ok: true });
   }
   send(res, 405, { error: "Nicht erlaubt" });
 }

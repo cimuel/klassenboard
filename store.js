@@ -7,8 +7,8 @@ import { createSelfhost } from "./adapters/selfhost.js";
 const cfg = window.KB_CONFIG || {};
 let backend = cfg.BACKEND || "auto";
 if (backend === "auto") {
-  if (cfg.FIREBASE && cfg.FIREBASE.apiKey) backend = "firebase";
-  else if (window.KB_SERVER) backend = "selfhost"; // vom Schulserver gesetzt
+  if (window.KB_SERVER) backend = "selfhost"; // App wird vom Schulserver ausgeliefert: dieser hat Vorrang
+  else if (cfg.FIREBASE && cfg.FIREBASE.apiKey) backend = "firebase";
   else backend = "demo";
 }
 
