@@ -219,6 +219,8 @@ const BLOCKS = {
   embed: { label: "Video / Einbetten", icon: "▶", make: () => ({ title: "", src: "", height: 450 }) },
   score: { label: "Punktetafel", icon: "🏆", make: () => ({ title: "Punktestand", step: 1, teams: [{ id: uid(), name: "Team A", score: 0 }, { id: uid(), name: "Team B", score: 0 }] }) },
 };
+// Breite eines Feldes im Querformat (Laptop, Beamer, Tablet quer). Auf dem Handy immer untereinander.
+const WIDTHS = { full: "Ganze Breite", two: "Zwei Drittel", half: "Halbe Breite", third: "Ein Drittel" };
 const TEAM_COLORS = ["#2563eb", "#e11d48", "#16a34a", "#d97706", "#7c3aed", "#0891b2", "#db2777", "#65a30d"];
 
 // ------------------------------------------------------------- Gemeinsame Block-Darstellung
@@ -266,7 +268,7 @@ function blockHTML(b, role, code) {
         ${!T && !groups[0].names ? `<p class="muted small">Wer in welcher Gruppe ist, zeigt die Lehrperson vorne.</p>` : ""}`;
     }
     case "timer": {
-      return `<div class="tasktitle">${esc(b.label)}</div>
+      return `<div class="timerbox" ${/^#[0-9a-f]{6}$/i.test(b.color || "") ? `style="--tc:${b.color}"` : ""}><div class="tasktitle">${esc(b.label)}</div>
         ${b.style === "visual" ? dialSVG(b, T && !b.endsAt) : ""}
         <div class="timer ${b.style === "visual" ? "small-timer" : ""}" data-timer="${b.id}">${fmtTime(b.seconds)}</div>
         ${T ? `<div class="row center">
@@ -274,7 +276,7 @@ function blockHTML(b, role, code) {
             <button class="btn" data-act="treset">↺ Zurücksetzen</button>
             <button class="btn ghost" data-act="tplus">+1 min</button></div>`
           : (b.endsAt || b.paused != null) ? `<p class="muted small center">Timer der Lehrperson</p>`
-          : b.studentTimer ? `<div class="row center"><button class="btn primary" data-act="mystart">▶ Eigenen Timer starten</button><button class="btn" data-act="myreset">↺</button></div>` : ""}`;
+          : b.studentTimer ? `<div class="row center"><button class="btn primary" data-act="mystart">▶ Eigenen Timer starten</button><button class="btn" data-act="myreset">↺</button></div>` : ""}</div>`;
     }
     case "poll": {
       let body = `<div class="md question">${md(b.question)}</div>`;
@@ -389,7 +391,7 @@ function renderBlocks(container, board, role, code, opts = {}) {
     let el = existing.get(b.id);
     if (!el || el.dataset.sig !== sig) {
       const fresh = document.createElement("section");
-      fresh.className = `block card type-${b.type}${b.hidden ? " hiddenblock" : ""}`;
+      fresh.className = `block card type-${b.type}${b.hidden ? " hiddenblock" : ""} w-${WIDTHS[b.width] ? b.width : "half"}`;
       fresh.dataset.id = b.id; fresh.dataset.sig = sig;
       fresh.innerHTML = (opts.wrap ? opts.wrap(b, idx, blocks.length) : "") + `<div class="blockbody">${blockHTML(b, role, code)}</div>`;
       if (el) el.replaceWith(fresh); else container.appendChild(fresh);
@@ -563,7 +565,7 @@ async function studentView(code, room) {
   if (!room) ls.set("kb:lastjoin", code);
   document.body.className = "student";
   app.innerHTML = `${demoBanner()}${room ? roomHeader(room, "") : `<header class="bar"><a href="#/" class="btn ghost" title="Verlassen">←</a><h1 id="btitle"></h1><span class="code mono">${code}</span></header>`}
-    <main class="wrap"><div id="blocks" class="blocks"></div><p class="muted small center" id="status"></p></main>`;
+    <main class="wrap wide"><div id="blocks" class="blocks grid"></div><p class="muted small center" id="status"></p></main>`;
   const container = $("#blocks");
   const opts = { votes: () => votes, rerender: () => draw() };
   const draw = () => {
@@ -607,6 +609,7 @@ async function editorView(code) {
   </header>
   <div id="livebar"></div></div>
   <main class="wrap">
+    <p class="muted small layouthint">Tipp: Mit „▭ Breite“ oben in jedem Feld legst du fest, wie die Felder im Querformat (Laptop, Beamer) nebeneinander stehen. Auf dem Handy stehen sie immer untereinander. Die Reihenfolge änderst du mit ▲▼.</p>
     <div id="blocks" class="blocks"></div>
     <div class="addbar card"><span class="muted small">Hinzufügen:</span>${Object.entries(BLOCKS).map(([k, v]) => `<button class="btn" data-add="${k}">${v.icon} ${v.label}</button>`).join("")}</div>
     <details class="card settings"><summary>🎨 Aussehen: Hintergrund und Farbe</summary>
@@ -639,6 +642,7 @@ async function editorView(code) {
     wrap: (b, idx, n) => `<div class="blocktools">
       <span class="blocktype">${BLOCKS[b.type]?.icon || ""} ${BLOCKS[b.type]?.label || b.type}${b.hidden ? " · <i>für SuS verborgen</i>" : ""}</span>
       <span class="btns">
+        <select class="widthsel" data-width title="Breite im Querformat (Laptop/Beamer)">${Object.entries(WIDTHS).map(([k, v]) => `<option value="${k}" ${(b.width || "half") === k ? "selected" : ""}>▭ ${v}</option>`).join("")}</select>
         <button class="icon" data-tool="up" ${idx === 0 ? "disabled" : ""} title="Nach oben">▲</button>
         <button class="icon" data-tool="down" ${idx === n - 1 ? "disabled" : ""} title="Nach unten">▼</button>
         <button class="icon" data-tool="hide" title="Für SuS ein-/ausblenden">${b.hidden ? "🙈" : "👁"}</button>
@@ -667,6 +671,8 @@ async function editorView(code) {
         if (tool === "del") { if (!confirm("Block löschen?")) return; board.blocks.splice(i, 1); }
         draw(); persist(true);
       });
+      const wsel = $("[data-width]", el);
+      if (wsel) wsel.onchange = () => { const bb = board.blocks.find((x) => x.id === id); bb.width = wsel.value; draw(); persist(true); };
       const b = board.blocks.find((x) => x.id === id);
       if (editing.has(id)) wireEditor(el, b, code, () => { refreshPreview(el, b); persist(); });
     });
@@ -722,6 +728,7 @@ function editorForm(b, code) {
       ${(b.items || []).map((i) => `<div class="row optrow"><button class="stickerpick" data-pickitem="${i.id}" title="Symbol wählen">${i.icon ? stickerImg(i.icon) : "＋"}</button><input data-item="${i.id}" value="${esc(i.text)}"><button class="icon" data-itemup="${i.id}" title="nach oben">▲</button><button class="icon danger" data-delitem="${i.id}">✕</button></div>`).join("")}
       <button class="btn ghost" data-additem>+ Aufgabe</button></div>`;
     case "timer": return `<div class="row wrap-row">${f("Bezeichnung", "label", b.label)}
+      <label class="fld small-fld"><span>Farbe</span><span class="row" style="margin:0">${["#2563eb", "#e11d48", "#16a34a", "#d97706", "#7c3aed", "#0891b2", "#db2777", "#111827"].map((c) => `<button type="button" class="swatch ${b.color === c ? "sel" : ""}" style="background:${c}" data-tcolor="${c}"></button>`).join("")}<input type="color" data-f="color" value="${esc(b.color || "#2563eb")}" title="Eigene Farbe"></span></label>
       <label class="fld small-fld"><span>Darstellung</span><select data-f="style"><option value="visual" ${b.style === "visual" ? "selected" : ""}>Visuelle Uhr</option><option value="digital" ${b.style !== "visual" ? "selected" : ""}>Nur Ziffern</option></select></label>
       <label class="fld small-fld"><span>Minuten</span><input type="number" min="0" step="0.5" data-f="minutes" value="${b.seconds / 60}"></label>
       <label class="chk"><input type="checkbox" data-f="studentTimer" ${b.studentTimer ? "checked" : ""}> SuS dürfen eigenen Timer starten</label></div>`;
@@ -813,6 +820,7 @@ function wireEditor(el, b, code, changed) {
     if (h !== undefined) { if (h) it.icon = h; else delete it.icon; rebuild(); }
   });
   $("[data-pick=task]", ed)?.addEventListener("click", async () => { const h = await pickSticker(b.icon); if (h !== undefined) { if (h) b.icon = h; else delete b.icon; rebuild(); } });
+  $$("[data-tcolor]", ed).forEach((x) => x.onclick = () => { b.color = x.dataset.tcolor; rebuild(); });
   // Punktetafel
   $$("[data-team]", ed).forEach((inp) => inp.oninput = () => { b.teams.find((t) => t.id === inp.dataset.team).name = inp.value; changed(); });
   $$("[data-teamscore]", ed).forEach((inp) => inp.oninput = () => { b.teams.find((t) => t.id === inp.dataset.teamscore).score = +inp.value || 0; changed(); });

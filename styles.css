@@ -100,7 +100,15 @@ details summary { cursor: pointer; font-weight: 600; }
 
 /* Blöcke */
 .blocks { display: grid; gap: 1em; }
-.blocks.grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); align-items: start; }
+.blocks.grid { grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: start; }
+.blocks.grid > .w-full { grid-column: span 6; }
+.blocks.grid > .w-two { grid-column: span 4; }
+.blocks.grid > .w-half { grid-column: span 3; }
+.blocks.grid > .w-third { grid-column: span 2; }
+@media (max-width: 900px) and (orientation: portrait), (max-width: 640px) {
+  .blocks.grid { grid-template-columns: minmax(0, 1fr); }
+  .blocks.grid > .block { grid-column: auto; }
+}
 .block { position: relative; overflow-wrap: anywhere; }
 .block .md p { margin: .35em 0; line-height: 1.55; }
 .block .md h3, .block .md h4, .block .md h5 { margin: .4em 0 .3em; }
@@ -289,3 +297,13 @@ body.bg-dark .muted.center, body.bg-dark .wrap > .row label, body.bg-dark .credi
 .cloud { min-height: 6em; padding: 1em .5em; gap: .2em 1em; }
 .cloud span { font-weight: 700; line-height: 1.1; }
 .present .cloud { font-size: 1.6em; }
+
+.widthsel { width: auto; padding: .2em .4em; font-size: .78em; border-radius: 8px; color: var(--muted); }
+.layouthint { margin: 0 0 .6em; }
+.timerbox { --tc: var(--accent); }
+.timerbox .tasktitle { color: var(--tc); }
+.timerbox .wedge { fill: var(--tc); }
+.timerbox .dialface { fill: color-mix(in srgb, var(--tc) 9%, var(--card)); }
+.timerbox .timer:not(.low):not(.over) { color: var(--tc); }
+.timerbox .dial.low .wedge { fill: var(--warn); }
+.timerbox input[type=color] { width: 2em; height: 1.6em; }
