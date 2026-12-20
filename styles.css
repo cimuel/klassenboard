@@ -175,9 +175,9 @@ details summary { cursor: pointer; font-weight: 600; }
 
 /* Diagramm, Gruppen, Bild */
 .chartbox { position: relative; height: min(60vw, 340px); }
-.groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .6em; }
-.group { background: var(--bg); border-radius: 10px; padding: .6em .8em; }
-.group b { display: block; color: var(--accent); margin-bottom: .2em; }
+.groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .6em; }
+.group { background: var(--bg); border-radius: 10px; padding: .6em .8em; border-left: 5px solid var(--gc, var(--accent)); }
+.group b { display: block; color: var(--gc, var(--accent)); margin-bottom: .2em; font-size: 1.1em; }
 figure { margin: 0; } figure img { max-width: 100%; border-radius: 10px; display: block; margin: 0 auto; }
 figcaption { text-align: center; color: var(--muted); font-size: .9em; }
 
@@ -390,3 +390,4 @@ main.fit { padding-top: .6em; padding-bottom: .6em; }
 .minichart { position: relative; height: 9.5em; pointer-events: none; }
 .options.preview .opt { cursor: default; }
 .present .minichart { height: calc(var(--avail, 60vh) * .22); min-height: 7em; }
+.group b { hyphens: auto; overflow-wrap: normal; word-break: normal; }

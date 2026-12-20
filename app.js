@@ -335,7 +335,7 @@ function blockHTML(b, role, code) {
       const local = T ? ls.get(`kb:groupres:${code}:${b.id}`, null) : null;
       const groups = (b.groups || []).map((g, k) => ({ n: g.n ?? (g.names || []).length, names: (local && local[k]) || g.names || null }));
       if (!groups.length) return `<div class="tasktitle">${esc(b.title)}</div><p class="muted">Noch keine Gruppen eingeteilt.</p>`;
-      return `<div class="tasktitle">${esc(b.title)}</div><div class="groups">${groups.map((g, k) => `<div class="group"><b>Gruppe ${k + 1}</b>${g.names
+      return `<div class="tasktitle">${esc(b.title)}</div><div class="groups">${groups.map((g, k) => `<div class="group" style="--gc:${groupColor(b, k)}"><b>${esc(groupName(b, k))}</b>${g.names
         ? g.names.map((n) => `<div>${esc(n)}</div>`).join("") : `<div class="muted">${g.n} Personen</div>`}</div>`).join("")}</div>
         ${role === "teacher" && !b.publishNames ? `<p class="muted small">🔒 Namen sind nur auf deinem Gerät. SuS sehen nur die Anzahl pro Gruppe.</p>` : ""}
         ${!T && !groups[0].names ? `<p class="muted small">Wer in welcher Gruppe ist, zeigt die Lehrperson vorne.</p>` : ""}`;
@@ -407,6 +407,23 @@ function drawMinis(el, b) {
   });
 }
 const localOff = {};
+// Gruppennamen: eigene Namen (z.B. Farben oder Themen), sonst „Gruppe 1, 2 …“
+const GROUP_WORDS = { rot: "#dc2626", blau: "#2563eb", grün: "#16a34a", gruen: "#16a34a", gelb: "#ca8a04", orange: "#ea580c", violett: "#7c3aed", lila: "#9333ea",
+  pink: "#db2777", rosa: "#ec4899", türkis: "#0891b2", tuerkis: "#0891b2", braun: "#92400e", grau: "#6b7280", schwarz: "#111827", weiss: "#94a3b8", weiß: "#94a3b8", gold: "#b45309", silber: "#64748b" };
+const groupNames = (b) => String(b.gnames || "").split("\n").map((x) => x.trim()).filter(Boolean);
+const groupName = (b, k) => groupNames(b)[k] || `Gruppe ${k + 1}`;
+const FAMILY = { rot: "rot", rosa: "pink", pink: "pink", blau: "blau", grün: "grün", gruen: "grün", orange: "orange", gelb: "orange", gold: "orange", braun: "orange", violett: "violett", lila: "violett", türkis: "türkis", tuerkis: "türkis" };
+const TEAM_FAMILY = ["blau", "rot", "grün", "orange", "violett", "türkis", "pink", "grün"];
+const colorKey = (name) => name.toLowerCase().split(/[^a-zäöüß]+/).find((x) => GROUP_WORDS[x]);
+const groupColor = (b, k) => {
+  const own = colorKey(groupName(b, k)); if (own) return readable(GROUP_WORDS[own]);
+  // Automatische Farben: keine, die schon per Farbwort vergeben ist (sonst zwei rote Gruppen)
+  const n = Math.max(k + 1, (b.groups || []).length);
+  const taken = new Set(Array.from({ length: n }, (_, i) => FAMILY[colorKey(groupName(b, i))]).filter(Boolean));
+  const pal = TEAM_COLORS.filter((c, i) => !taken.has(TEAM_FAMILY[i]));
+  const autoIdx = Array.from({ length: k }, (_, i) => i).filter((i) => !colorKey(groupName(b, i))).length;
+  return readable((pal.length ? pal : TEAM_COLORS)[autoIdx % (pal.length || TEAM_COLORS.length)]);
+};
 const safeURL = (u) => /^https?:\/\//i.test(u || "") ? u : "#";
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 const range = (a, b) => { const r = []; for (let i = a; i <= b && r.length < 11; i++) r.push(i); return r; };
@@ -910,6 +927,7 @@ function editorForm(b, code) {
         ${(cl.rules || []).map(([a, c], k) => `<div class="rule">🚫 ${esc(a)} ↔ ${esc(c)} <button class="icon danger" data-delrule="${k}">✕</button></div>`).join("") || `<span class="muted small">Keine Regeln.</span>`}
         <div class="row wrap-row"><select data-ra>${opt()}</select><span>↔</span><select data-rb>${opt()}</select><button class="btn" data-addrule>+ Regel</button></div></div>` : ""}
       </div>
+      <label class="fld"><span>Gruppennamen, einer pro Zeile (leer = Gruppe 1, 2, 3 …). Farbwörter wie „Rot“ färben die Gruppe ein.</span><textarea data-f="gnames" rows="3" placeholder="Kernkraftwerk&#10;Wasserkraftwerk&#10;Solaranlage">${esc(b.gnames || "")}</textarea></label>
       <div class="row wrap-row"><label class="fld small-fld"><span>Einteilen nach</span><select data-f="mode"><option value="size" ${b.mode !== "count" ? "selected" : ""}>Personen pro Gruppe</option><option value="count" ${b.mode === "count" ? "selected" : ""}>Anzahl Gruppen</option></select></label>
       <label class="fld small-fld"><span>${b.mode === "count" ? "Gruppen" : "Personen"}</span><input type="number" min="1" data-f="n" value="${b.n || 3}"></label>
       <button class="btn primary" data-shuffle ${cl ? "" : "disabled"}>🎲 Zufällig einteilen</button><button class="btn" data-ungroup>Leeren</button></div>
@@ -959,6 +977,10 @@ function wireEditor(el, b, code, changed) {
         if (v && !confirm("Die Namen werden dann auf dem Server gespeichert und auf allen SuS-Geräten angezeigt. Fortfahren?")) { inp.checked = false; return; }
         b.publishNames = v; const res = ls.get(`kb:groupres:${code}:${b.id}`, null);
         b.groups = (b.groups || []).map((g, i) => (v && res && res[i] ? { n: res[i].length, names: res[i] } : { n: g.n ?? (g.names || []).length }));
+      }
+      else if (k === "gnames") {
+        b.gnames = v; const cnt = groupNames(b).length;
+        if (cnt && b.mode === "count") { b.n = cnt; const ni = $("[data-f=n]", ed); if (ni) ni.value = cnt; }
       }
       else b[k] = v;
       if (b.type === "chart" && b.kind === "function") {
