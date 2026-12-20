@@ -30,6 +30,21 @@ export function md(src) {
   s = s.replace(/\\\[([\s\S]+?)\\\]/g, (_, m) => keep(tex(m.trim(), true)));
   s = s.replace(/\\\(([\s\S]+?)\\\)/g, (_, m) => keep(tex(m, false)));
   s = s.replace(/(^|[^\\])\$([^\n$]+?)\$/g, (_, pre, m) => pre + keep(tex(m, false)));
+  // LaTeX-Textbefehle ausserhalb von $…$ (z.B. \textbf{Viel Erfolg}) in Markdown übersetzen
+  for (let k = 0; k < 3; k++) {
+    s = s.replace(/\\textbf\{([^{}]*)\}/g, "\u0001B$1\u0001b")
+      .replace(/\\(?:textit|emph)\{([^{}]*)\}/g, "\u0001I$1\u0001i")
+      .replace(/\\underline\{([^{}]*)\}/g, "\u0001U$1\u0001u")
+      .replace(/\\texttt\{([^{}]*)\}/g, "\u0001T$1\u0001t")
+      .replace(/\\(?:textrm|textsf|mbox|text)\{([^{}]*)\}/g, "$1");
+  }
+  s = s.replace(/\\(?:section|subsection)\*?\{([^{}]*)\}/g, (m, t) => (m.includes("subsection") ? "### " : "## ") + t)
+    .replace(/\\begin\{(?:itemize|enumerate)\}|\\end\{(?:itemize|enumerate)\}/g, "")
+    .replace(/^\s*\\item\s*/gm, "- ")
+    .replace(/\\\\(\s*)/g, "\n")
+    .replace(/\\(?:newline|par)\b\s*/g, "\n")
+    .replace(/\\(?:quad|qquad)\b/g, " ")
+    .replace(/\\%/g, "%").replace(/\\&/g, "&");
   s = esc(s).replace(/\\\$/g, "$");
 
   const lines = s.split("\n");
@@ -55,7 +70,8 @@ export function md(src) {
     }
   }
   closeList();
-  return out.join("").replace(/\u0000(\d+)\u0000/g, (_, i) => math[+i]);
+  const TAGS = { B: "<strong>", b: "</strong>", I: "<em>", i: "</em>", U: "<u>", u: "</u>", T: "<code>", t: "</code>" };
+  return out.join("").replace(/\u0001([BbIiUuTt])/g, (_, k) => TAGS[k]).replace(/\u0000(\d+)\u0000/g, (_, i) => math[+i]);
 }
 
 // ---------- Sicherer Formel-Parser für Funktionsgraphen ----------

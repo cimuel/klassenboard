@@ -702,7 +702,7 @@ async function editorView(code) {
 const help = `<details class="help small"><summary>LaTeX-Hilfe</summary>
   <p><code>$x^2$</code> → Formel im Text · <code>$$\\frac{a}{b}$$</code> → abgesetzte Formel ·
   <code>\\sqrt{x}</code> <code>\\int_0^1</code> <code>\\sum_{i=1}^n</code> <code>\\vec{v}</code> <code>\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}</code> ·
-  Chemie: <code>$\\ce{H2O}$</code> · Text: <code>**fett**</code>, <code>*kursiv*</code>, <code>- Liste</code>, <code>## Titel</code></p></details>`;
+  Chemie: <code>$\\ce{H2O}$</code> · Text: <code>\\textbf{fett}</code> oder <code>**fett**</code>, <code>\\textit{kursiv}</code> oder <code>*kursiv*</code>, <code>- Liste</code>, <code>## Titel</code></p></details>`;
 
 function editorForm(b, code) {
   const f = (label, field, val, attrs = "") => `<label class="fld"><span>${label}</span><input data-f="${field}" value="${esc(val ?? "")}" ${attrs}></label>`;
