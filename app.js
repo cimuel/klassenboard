@@ -497,6 +497,23 @@ function renderBlocks(container, board, role, code, opts = {}) {
     if (container.children[idx] !== el) container.insertBefore(el, container.children[idx] || null);
   });
   existing.forEach((el, id) => { if (!keep.has(id)) el.remove(); });
+  if (container.classList.contains("grid")) centerSolo(container);
+}
+// Zeilen wie das Raster (12 Spalten) nachbilden; ein Feld allein in seiner Zeile wird zentriert
+const SPAN = { full: 12, two: 8, half: 6, third: 4 };
+function centerSolo(container) {
+  const rows = []; let row = [], used = 0;
+  [...container.children].forEach((el) => {
+    const w = (el.className.match(/\bw-(full|two|half|third)\b/) || [])[1] || "half"; const sp = SPAN[w];
+    if (used + sp > 12 && row.length) { rows.push(row); row = []; used = 0; }
+    row.push([el, sp]); used += sp;
+  });
+  if (row.length) rows.push(row);
+  rows.forEach((r) => r.forEach(([el, sp]) => {
+    const solo = r.length === 1 && sp < 12;
+    el.classList.toggle("solo", solo);
+    if (solo) { el.style.setProperty("--cs", (12 - sp) / 2 + 1); el.style.setProperty("--sp", sp); }
+  }));
 }
 
 function hydrate(el, b, role, code, opts) {
