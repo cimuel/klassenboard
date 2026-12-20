@@ -369,3 +369,4 @@ main.fit { padding-top: .6em; padding-bottom: .6em; }
 .subfolder.add { justify-content: center; align-items: center; color: var(--muted); border-style: dashed; }
 #search { flex: 1; }
 @media (max-width: 760px) { .folder { padding-left: .7em; } }
+.orderbtns { display: inline-flex; gap: .1em; }

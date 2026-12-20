@@ -78,7 +78,9 @@ async function teacherHome() {
   prefs.folders ||= []; prefs.map ||= {};
   const F = prefs.folders, byId = Object.fromEntries(F.map((f) => [f.id, f]));
   F.forEach((f) => { if (f.parent && (!byId[f.parent] || f.parent === f.id)) delete f.parent; });
-  const kids = (id) => F.filter((f) => (f.parent || null) === (id || null));
+  const coll = new Intl.Collator("de", { numeric: true, sensitivity: "base" });
+  const kids = (id) => F.filter((f) => (f.parent || null) === (id || null)).sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || coll.compare(a.name, b.name));
+  list.sort((a, b) => coll.compare(a.title || "", b.title || ""));
   const desc = (id) => { const out = []; const walk = (i, d) => { if (d > 30) return; kids(i).forEach((k) => { out.push(k.id); walk(k.id, d + 1); }); }; walk(id, 0); return out; };
   const pathOf = (id) => { const p = []; let f = byId[id]; while (f && p.length < 30) { p.unshift(f); f = byId[f.parent]; } return p; };
   const pathName = (id) => pathOf(id).map((f) => f.name).join(" › ");
@@ -130,6 +132,7 @@ async function teacherHome() {
         <div class="row folderhead">${folderIcon(curF.color)}<h2>${esc(curF.name)}</h2>
         <span class="colors">${FOLDER_COLORS.map((c) => `<button class="swatch ${c === curF.color ? "sel" : ""}" style="background:${c}" data-color="${c}" title="Farbe"></button>`).join("")}</span>
         <select id="movefolder" class="small" title="Ordner verschieben nach …"><option value="">⬆ liegt auf oberster Ebene</option>${folderOptions(curF.parent, new Set([cur, ...desc(cur)]))}</select>
+        <span class="orderbtns"><button class="btn ghost small" id="fup" title="Ordner nach oben">▲</button><button class="btn ghost small" id="fdown" title="Ordner nach unten">▼</button><button class="btn ghost small" id="faz" title="Ordner auf dieser Ebene wieder nach Namen sortieren (01, 02, … 10)">A–Z</button></span>
         <button class="btn ghost small" id="renfolder">Umbenennen</button><button class="btn ghost small danger" id="delfolder">Ordner löschen</button></div>` : ""}
       <div class="card roomcard">${prefs.room
         ? `<div><b>🏫 Dein Klassenzimmer-Code: <span class="mono bigcode">${prefs.room}</span></b>
@@ -169,6 +172,14 @@ async function teacherHome() {
     F.push(f); ls.set("kb:folder", id); savePrefs();
   };
   $("#newfolder").onclick = () => newFolder(null);
+  const shift = (dir) => {
+    const sib = kids(curF.parent || null), i = sib.indexOf(curF), j = i + dir;
+    if (j < 0 || j >= sib.length) return;
+    [sib[i], sib[j]] = [sib[j], sib[i]]; sib.forEach((f, k) => { f.order = k; }); savePrefs();
+  };
+  $("#fup")?.addEventListener("click", () => shift(-1));
+  $("#fdown")?.addEventListener("click", () => shift(1));
+  $("#faz")?.addEventListener("click", () => { kids(curF.parent || null).forEach((f) => delete f.order); savePrefs(); });
   $("#renfolder")?.addEventListener("click", () => { const n = prompt("Neuer Name:", curF.name); if (n) { curF.name = n; savePrefs(); } });
   $("#movefolder")?.addEventListener("change", (e) => { if (e.target.value) curF.parent = e.target.value; else delete curF.parent; savePrefs(); });
   $("#delfolder")?.addEventListener("click", () => {
