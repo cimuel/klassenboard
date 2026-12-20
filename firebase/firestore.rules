@@ -1,0 +1,38 @@
+rules_version = '2';
+// Klassen-Board: Firestore-Regeln
+// WICHTIG: Unten deine E-Mail-Adresse(n) eintragen. Nur diese Konten dürfen Boards erstellen.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isTeacher() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.token.email in ['DEINE.EMAIL@schule.ch'];
+    }
+
+    match /boards/{code} {
+      allow read: if true;
+      allow create: if isTeacher()
+        && code.matches('^[A-Z0-9]{6}$')
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.keys().hasOnly(['owner', 'data', 'openPolls', 'updatedAt']);
+      allow update: if isTeacher()
+        && resource.data.owner == request.auth.uid
+        && request.resource.data.owner == resource.data.owner;
+      allow delete: if isTeacher() && resource.data.owner == request.auth.uid;
+
+      match /votes/{voteId} {
+        allow read: if true;
+        // Jedes Gerät (anonyme Anmeldung) darf nur seine eigene Stimme schreiben,
+        // und nur solange die Umfrage offen ist (Runde muss stimmen).
+        allow create, update: if request.auth != null
+          && request.resource.data.device == request.auth.uid
+          && voteId == request.resource.data.poll + '_' + string(request.resource.data.round) + '_' + request.auth.uid
+          && request.resource.data.keys().hasOnly(['poll', 'round', 'device', 'answer', 'at'])
+          && get(/databases/$(database)/documents/boards/$(code)).data.openPolls.get(request.resource.data.poll, -1) == request.resource.data.round;
+        allow delete: if isTeacher()
+          && get(/databases/$(database)/documents/boards/$(code)).data.owner == request.auth.uid;
+      }
+    }
+  }
+}

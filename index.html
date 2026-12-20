@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Klassen-Board</title>
+  <meta name="theme-color" content="#2563eb">
+  <meta name="description" content="Interaktives Klassen-Board: Umfragen, ToDos, Timer, Aufgaben mit LaTeX">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Klassen-Board">
+  <link rel="stylesheet" href="vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="styles.css">
+  <script src="vendor/katex/katex.min.js"></script>
+  <script src="vendor/katex/mhchem.min.js"></script>
+  <script src="vendor/chart.umd.min.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script src="config.js"></script>
+  <script>
+    // Wird nur vom Schulserver (server/server.js) geliefert; sonst still ignorieren.
+    if (location.protocol.startsWith("http")) document.write('<script src="server-info.js" onerror="void 0"><\/script>');
+  </script>
+</head>
+<body>
+  <div id="app"><main class="home"><p class="muted">Lade …</p></main></div>
+  <noscript>Bitte JavaScript aktivieren.</noscript>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

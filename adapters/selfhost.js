@@ -1,0 +1,67 @@
+// Schulserver: spricht mit server/server.js (REST + Server-Sent Events).
+import { deviceId, keyring } from "./common.js";
+
+export function createSelfhost(base) {
+  base = (base || "").replace(/\/$/, "");
+  const keys = keyring("selfhost:" + (base || location.host));
+  async function api(method, path, body, token) {
+    const headers = { "Content-Type": "application/json" };
+    if (token) headers["X-Board-Token"] = token;
+    const pw = localStorage.getItem("kb:createpw");
+    if (pw) headers["X-Create-Password"] = pw;
+    const r = await fetch(base + "/api" + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    if (r.status === 404 && method === "GET") return null;
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.error || "Serverfehler " + r.status); e.status = r.status; throw e; }
+    return j;
+  }
+  // Ein EventSource pro Board, mehrere Abonnenten
+  const streams = {};
+  function stream(code) {
+    if (!streams[code]) {
+      const es = new EventSource(base + "/api/boards/" + code + "/events");
+      streams[code] = { es, subs: new Set() };
+      ["board", "votes", "deleted"].forEach((ev) => es.addEventListener(ev, (e) => {
+        const data = e.data ? JSON.parse(e.data) : null;
+        streams[code]?.subs.forEach((fn) => fn(ev, data));
+      }));
+    }
+    return streams[code];
+  }
+  function sub(code, fn) {
+    const s = stream(code); s.subs.add(fn);
+    return () => { s.subs.delete(fn); if (!s.subs.size) { s.es.close(); delete streams[code]; } };
+  }
+  return {
+    mode: "selfhost",
+    label: "Schulserver",
+    teacherAuth: null,
+    keys,
+    async ready() {},
+    async listMyBoards() { return keys.all().map(({ code, title }) => ({ code, title })); },
+    canEdit: async (code) => !!keys.token(code),
+    async createBoard(data) {
+      try {
+        const { code, token } = await api("POST", "/boards", { data });
+        keys.add(code, token, data.title); return code;
+      } catch (e) {
+        if (e.status === 401) {
+          const pw = prompt("Passwort zum Erstellen von Boards (vom Schulserver):");
+          if (pw) { localStorage.setItem("kb:createpw", pw); return this.createBoard(data); }
+        }
+        throw e;
+      }
+    },
+    async saveBoard(code, data) { await api("PUT", "/boards/" + code, { data }, keys.token(code)); keys.setTitle(code, data.title); },
+    async deleteBoard(code) { await api("DELETE", "/boards/" + code, null, keys.token(code)); keys.remove(code); },
+    async getBoard(code) { const r = await api("GET", "/boards/" + code); return r ? r.data : null; },
+    subscribeBoard(code, cb) { return sub(code, (ev, d) => { if (ev === "board") cb(d); if (ev === "deleted") cb(null); }); },
+    async castVote(code, pollId, round, answer) {
+      await api("POST", "/boards/" + code + "/votes", { poll: pollId, round, device: deviceId(), answer });
+    },
+    subscribeVotes(code, cb) {
+      api("GET", "/boards/" + code + "/votes").then((v) => v && cb(v)).catch(() => {});
+      return sub(code, (ev, d) => { if (ev === "votes") cb(d); });
+    },
+  };
+}
