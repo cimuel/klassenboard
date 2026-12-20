@@ -913,4 +913,24 @@ async function presenterView(code) {
 }
 
 route();
-if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+// Automatische Updates: neue Version laden, sobald sie online ist (ohne manuelles Neuladen).
+// Neu geladen wird erst, wenn niemand gerade tippt; Häkchen und Antworten bleiben im Gerät gespeichert.
+function reloadWhenIdle() {
+  const busy = () => { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
+  const go = () => { if (!busy()) location.reload(); else setTimeout(go, 3000); };
+  go();
+}
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
+    const check = () => reg.update().catch(() => {});
+    setInterval(check, 60000);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") check(); });
+  }).catch(() => {});
+  let reloading = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || reloading) return; // erster Start: nichts tun
+    reloading = true; reloadWhenIdle();
+  });
+}

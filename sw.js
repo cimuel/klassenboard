@@ -1,5 +1,5 @@
 // Service Worker: App-Dateien offline verfügbar machen. Daten (Boards) kommen immer live.
-const VERSION = "kb-v5";
+const VERSION = "kb-v6";
 const CORE = [
   "./", "index.html", "styles.css", "app.js", "render.js", "store.js", "config.js",
   "adapters/common.js", "features.js", "stickers.js", "adapters/demo.js", "adapters/selfhost.js", "adapters/firebase.js",
@@ -17,7 +17,7 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.includes("/api/") || url.pathname.endsWith("server-info.js")) return;
   // Netzwerk zuerst (immer neueste Version), bei fehlender Verbindung aus dem Cache
   e.respondWith(
-    fetch(e.request).then((res) => {
+    fetch(e.request.mode === "navigate" ? new Request(e.request.url, { cache: "no-cache", credentials: "same-origin" }) : new Request(e.request, { cache: "no-cache" })).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); }
       return res;
     }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match("index.html")))
