@@ -76,25 +76,60 @@ async function teacherHome() {
   let list = [], prefs = {};
   try { [list, prefs] = await Promise.all([store.listMyBoards(), store.getPrefs()]); } catch (e) { toast(e.message); }
   prefs.folders ||= []; prefs.map ||= {};
-  const cur = ls.get("kb:folder", "all");
-  const inFolder = (b) => cur === "all" || (cur === "none" ? !prefs.folders.some((f) => f.id === prefs.map[b.code]) : prefs.map[b.code] === cur);
-  const count = (id) => list.filter((b) => (id === "none" ? !prefs.folders.some((f) => f.id === prefs.map[b.code]) : prefs.map[b.code] === id)).length;
-  const shown = list.filter(inFolder);
-  const curF = prefs.folders.find((f) => f.id === cur);
+  const F = prefs.folders, byId = Object.fromEntries(F.map((f) => [f.id, f]));
+  F.forEach((f) => { if (f.parent && (!byId[f.parent] || f.parent === f.id)) delete f.parent; });
+  const kids = (id) => F.filter((f) => (f.parent || null) === (id || null));
+  const desc = (id) => { const out = []; const walk = (i, d) => { if (d > 30) return; kids(i).forEach((k) => { out.push(k.id); walk(k.id, d + 1); }); }; walk(id, 0); return out; };
+  const pathOf = (id) => { const p = []; let f = byId[id]; while (f && p.length < 30) { p.unshift(f); f = byId[f.parent]; } return p; };
+  const pathName = (id) => pathOf(id).map((f) => f.name).join(" › ");
+  const folderOf = (b) => (byId[prefs.map[b.code]] ? prefs.map[b.code] : null);
+  let cur = ls.get("kb:folder", "all");
+  if (cur !== "all" && cur !== "none" && !byId[cur]) cur = "all";
+  const curF = byId[cur];
+  const count = (id) => { if (id === "none") return list.filter((b) => !folderOf(b)).length; const set = new Set([id, ...desc(id)]); return list.filter((b) => set.has(folderOf(b))).length; };
+  const direct = cur === "all" ? list : cur === "none" ? list.filter((b) => !folderOf(b)) : list.filter((b) => folderOf(b) === cur);
+  const flat = (pid, d = 0) => d > 30 ? [] : kids(pid).flatMap((f) => [{ f, d }, ...flat(f.id, d + 1)]);
+  const folderOptions = (sel, skip = new Set()) => flat(null).filter(({ f }) => !skip.has(f.id))
+    .map(({ f, d }) => `<option value="${f.id}" ${sel === f.id ? "selected" : ""}>${"\u00a0\u00a0\u00a0".repeat(d)}📁 ${esc(f.name)}</option>`).join("");
+  const open = new Set(curF ? pathOf(cur).map((f) => f.id) : []);
+  const tree = (pid, d) => d > 30 ? "" : kids(pid).map((f) => `<button class="folder ${cur === f.id ? "sel" : ""}" style="--d:${d}" data-folder="${f.id}"><i class="caret">${kids(f.id).length ? (open.has(f.id) ? "▾" : "▸") : ""}</i>${folderIcon(f.color)}<span>${esc(f.name)}</span><small>${count(f.id)}</small></button>${open.has(f.id) ? tree(f.id, d + 1) : ""}`).join("");
+  const boardItem = (b, withPath) => `
+        <div class="card boarditem">
+          <div><strong>${esc(b.title || "Ohne Titel")}</strong><div class="muted small">Code <b class="mono">${b.code}</b>${withPath && folderOf(b) ? ` · 📁 ${esc(pathName(folderOf(b)))}` : ""}</div></div>
+          <div class="btns">
+            ${F.length ? `<select class="movesel small" data-move="${b.code}" title="In Ordner verschieben"><option value="">📁 kein Ordner</option>${folderOptions(folderOf(b))}</select>` : ""}
+            <a class="btn" href="#/lp/${b.code}">Bearbeiten</a><a class="btn" href="#/show/${b.code}">Präsentieren</a>
+            <button class="btn ghost" data-copy="${b.code}" title="Kopie erstellen">⧉</button>
+            <button class="btn ghost danger" data-del="${b.code}" title="Löschen">🗑</button></div>
+        </div>`;
+  const norm = (t) => (t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const listHTML = (q) => {
+    if (q) {
+      const hits = list.filter((b) => norm(b.title).includes(norm(q)) || b.code.toLowerCase().includes(norm(q)) || norm(pathName(folderOf(b))).includes(norm(q)));
+      return hits.length ? hits.map((b) => boardItem(b, true)).join("") : `<p class="muted">Kein Board gefunden.</p>`;
+    }
+    const sub = curF ? kids(cur) : [];
+    const tiles = curF ? `<div class="subfolders">${sub.map((f) => `<button class="card subfolder" data-folder="${f.id}">${folderIcon(f.color)}<span>${esc(f.name)}</span><small>${count(f.id)} ${count(f.id) === 1 ? "Board" : "Boards"}${kids(f.id).length ? ` · ${kids(f.id).length} Ordner` : ""}</small></button>`).join("")}
+        <button class="card subfolder add" id="newsub">＋ Unterordner</button></div>` : "";
+    return tiles + (direct.length ? direct.map((b) => boardItem(b, cur === "all")).join("")
+      : `<p class="muted">${list.length ? (sub.length ? "Direkt in diesem Ordner liegen keine Boards. Öffne einen Unterordner oder lege hier ein Board an." : "In diesem Ordner sind noch keine Boards.") : "Noch keine Boards. Lege oben dein erstes an."}</p>`);
+  };
   const savePrefs = async () => { try { await store.savePrefs(prefs); } catch (e) { toast(e.message); } teacherHome(); };
   app.innerHTML = `${demoBanner()}
   <header class="bar"><a href="#/" class="btn ghost">← Start</a><h1>Meine Boards</h1>
     ${A ? `<button id="logout" class="btn ghost small" title="${esc(A.current().email)}">Abmelden</button>` : "<span></span>"}</header>
   <div class="lphome">
     <nav class="folders">
-      <button class="folder ${cur === "all" ? "sel" : ""}" data-folder="all">${folderIcon("#94a3b8")}<span>Alle Boards</span><small>${list.length}</small></button>
-      ${prefs.folders.map((f) => `<button class="folder ${cur === f.id ? "sel" : ""}" data-folder="${f.id}">${folderIcon(f.color)}<span>${esc(f.name)}</span><small>${count(f.id)}</small></button>`).join("")}
-      ${prefs.folders.length ? `<button class="folder ${cur === "none" ? "sel" : ""}" data-folder="none">${folderIcon("#cbd5e1")}<span>Ohne Ordner</span><small>${count("none")}</small></button>` : ""}
+      <button class="folder ${cur === "all" ? "sel" : ""}" data-folder="all"><i class="caret"></i>${folderIcon("#94a3b8")}<span>Alle Boards</span><small>${list.length}</small></button>
+      ${tree(null, 0)}
+      ${F.length ? `<button class="folder ${cur === "none" ? "sel" : ""}" data-folder="none"><i class="caret"></i>${folderIcon("#cbd5e1")}<span>Ohne Ordner</span><small>${count("none")}</small></button>` : ""}
       <button class="btn ghost small" id="newfolder">＋ Neuer Ordner</button>
     </nav>
     <main class="wrap">
-      ${curF ? `<div class="row folderhead">${folderIcon(curF.color)}<h2>${esc(curF.name)}</h2>
+      ${curF ? `<nav class="crumbs"><a href="#" data-folder="all">Alle Boards</a>${pathOf(cur).map((f) => ` <span>›</span> <a href="#" data-folder="${f.id}">${esc(f.name)}</a>`).join("")}</nav>
+        <div class="row folderhead">${folderIcon(curF.color)}<h2>${esc(curF.name)}</h2>
         <span class="colors">${FOLDER_COLORS.map((c) => `<button class="swatch ${c === curF.color ? "sel" : ""}" style="background:${c}" data-color="${c}" title="Farbe"></button>`).join("")}</span>
+        <select id="movefolder" class="small" title="Ordner verschieben nach …"><option value="">⬆ liegt auf oberster Ebene</option>${folderOptions(curF.parent, new Set([cur, ...desc(cur)]))}</select>
         <button class="btn ghost small" id="renfolder">Umbenennen</button><button class="btn ghost small danger" id="delfolder">Ordner löschen</button></div>` : ""}
       <div class="card roomcard">${prefs.room
         ? `<div><b>🏫 Dein Klassenzimmer-Code: <span class="mono bigcode">${prefs.room}</span></b>
@@ -102,17 +137,9 @@ async function teacherHome() {
             <button class="btn" id="roomqr">QR anzeigen</button>`
         : `<div><b>🏫 Klassenzimmer-Code</b><div class="small muted">Ein fester Code für alle Klassen: SuS öffnen die App und sehen sofort dein gerade geteiltes Board, ohne jedes Mal einen neuen Code.</div></div>
             <button class="btn primary" id="mkroom">Erstellen</button>`}</div>
-      <div class="row"><input id="newtitle" placeholder="Titel, z.B. 3a Mathe – Funktionen"><button id="create" class="btn primary">+ Neues Board</button></div>
-      <div class="boardlist">${shown.length ? shown.map((b) => `
-        <div class="card boarditem">
-          <div><strong>${esc(b.title || "Ohne Titel")}</strong><div class="muted small">Code <b class="mono">${b.code}</b></div></div>
-          <div class="btns">
-            ${prefs.folders.length ? `<select class="movesel small" data-move="${b.code}" title="In Ordner verschieben"><option value="">📁 kein Ordner</option>${prefs.folders.map((f) => `<option value="${f.id}" ${prefs.map[b.code] === f.id ? "selected" : ""}>📁 ${esc(f.name)}</option>`).join("")}</select>` : ""}
-            <a class="btn" href="#/lp/${b.code}">Bearbeiten</a><a class="btn" href="#/show/${b.code}">Präsentieren</a>
-            <button class="btn ghost" data-copy="${b.code}" title="Kopie erstellen">⧉</button>
-            <button class="btn ghost danger" data-del="${b.code}" title="Löschen">🗑</button></div>
-        </div>`).join("") : `<p class="muted">${list.length ? "In diesem Ordner sind noch keine Boards." : "Noch keine Boards. Lege oben dein erstes an."}</p>`}
-      </div>
+      <div class="row"><input id="search" type="search" placeholder="🔍 Alle Boards durchsuchen …" autocomplete="off"></div>
+      <div class="row"><input id="newtitle" placeholder="Titel, z.B. 3a Mathe – Funktionen"><button id="create" class="btn primary">+ Neues Board${curF ? ` in „${esc(curF.name)}“` : ""}</button></div>
+      <div class="boardlist">${listHTML("")}</div>
       ${store.keys ? `<details class="card"><summary>Boards auf anderes Gerät übertragen</summary>
         <p class="small muted">Dein Bearbeitungsrecht ist ein geheimer Schlüssel, der nur auf diesem Gerät liegt. Kopiere den Text und füge ihn auf dem anderen Gerät ein. Nicht an SuS weitergeben!</p>
         <textarea id="keys" rows="3" class="mono small">${esc(store.keys.exportText())}</textarea>
@@ -121,7 +148,10 @@ async function teacherHome() {
       <p class="muted small credits">Symbole: <a href="https://openmoji.org" target="_blank" rel="noopener">OpenMoji</a> (CC BY-SA 4.0)</p>
     </main>
   </div>`;
-  $$("[data-folder]").forEach((x) => x.onclick = () => { ls.set("kb:folder", x.dataset.folder); teacherHome(); });
+  const go = (id) => { ls.set("kb:folder", id); teacherHome(); };
+  $(".lphome").addEventListener("click", (e) => {
+    const f = e.target.closest("[data-folder]"); if (f) { e.preventDefault(); return go(f.dataset.folder); }
+  });
   $("#mkroom")?.addEventListener("click", async () => {
     try { prefs.room = await store.createRoom(); await savePrefs(); } catch (e) { toast(e.message, 5000); }
   });
@@ -132,28 +162,50 @@ async function teacherHome() {
       <div class="row center"><button class="btn" data-close>Schliessen</button></div></div>`;
     document.body.appendChild(m); m.onclick = (e) => { if (e.target === m || e.target.dataset.close !== undefined) m.remove(); };
   });
-  $("#newfolder").onclick = () => {
-    const name = prompt("Name des Ordners, z.B. Kinematik:"); if (!name) return;
-    const id = uid(); prefs.folders.push({ id, name, color: FOLDER_COLORS[prefs.folders.length % FOLDER_COLORS.length] });
-    ls.set("kb:folder", id); savePrefs();
+  const newFolder = (parent) => {
+    const name = prompt(parent ? `Unterordner in „${byId[parent].name}“, z.B. Kinematik:` : "Name des Ordners, z.B. Physik:"); if (!name) return;
+    const id = uid(); const f = { id, name, color: parent ? byId[parent].color : FOLDER_COLORS[kids(null).length % FOLDER_COLORS.length] };
+    if (parent) f.parent = parent;
+    F.push(f); ls.set("kb:folder", id); savePrefs();
   };
+  $("#newfolder").onclick = () => newFolder(null);
   $("#renfolder")?.addEventListener("click", () => { const n = prompt("Neuer Name:", curF.name); if (n) { curF.name = n; savePrefs(); } });
+  $("#movefolder")?.addEventListener("change", (e) => { if (e.target.value) curF.parent = e.target.value; else delete curF.parent; savePrefs(); });
   $("#delfolder")?.addEventListener("click", () => {
-    if (!confirm(`Ordner „${curF.name}“ löschen? Die Boards darin bleiben erhalten.`)) return;
-    prefs.folders = prefs.folders.filter((f) => f !== curF); Object.keys(prefs.map).forEach((k) => { if (prefs.map[k] === curF.id) delete prefs.map[k]; });
-    ls.set("kb:folder", "all"); savePrefs();
+    const up = curF.parent || null;
+    const where = up ? `in „${byId[up].name}“` : "auf die oberste Ebene";
+    if (!confirm(`Ordner „${curF.name}“ löschen? Boards und Unterordner darin werden ${where} verschoben, nichts geht verloren.`)) return;
+    kids(cur).forEach((k) => { if (up) k.parent = up; else delete k.parent; });
+    Object.keys(prefs.map).forEach((k) => { if (prefs.map[k] === curF.id) { if (up) prefs.map[k] = up; else delete prefs.map[k]; } });
+    prefs.folders = F.filter((f) => f !== curF);
+    ls.set("kb:folder", up || "all"); savePrefs();
   });
   $$("[data-color]").forEach((x) => x.onclick = () => { curF.color = x.dataset.color; savePrefs(); });
-  $$("[data-move]").forEach((x) => x.onchange = () => { if (x.value) prefs.map[x.dataset.move] = x.value; else delete prefs.map[x.dataset.move]; savePrefs(); });
-  $$("[data-copy]").forEach((x) => x.onclick = async () => {
-    try {
-      const data = await store.getBoard(x.dataset.copy); if (!data) return;
-      data.title = (data.title || "Board") + " (Kopie)"; data.live = false;
-      data.blocks.forEach((b) => { b.id = uid(); if (b.type === "poll") { b.open = false; b.reveal = false; b.round = 1; } if (b.type === "timer") { b.endsAt = null; b.paused = null; } });
-      const code = await store.createBoard(data);
-      if (prefs.map[x.dataset.copy]) { prefs.map[code] = prefs.map[x.dataset.copy]; await store.savePrefs(prefs); }
-      toast("Kopie erstellt"); teacherHome();
-    } catch (e) { toast(e.message); }
+  const blist = $(".boardlist");
+  $("#search").oninput = (e) => { blist.innerHTML = listHTML(e.target.value.trim()); };
+  blist.addEventListener("change", (e) => {
+    const x = e.target.closest("[data-move]"); if (!x) return;
+    if (x.value) prefs.map[x.dataset.move] = x.value; else delete prefs.map[x.dataset.move]; savePrefs();
+  });
+  blist.addEventListener("click", async (e) => {
+    if (e.target.closest("#newsub")) return newFolder(cur);
+    const c = e.target.closest("[data-copy]"), d = e.target.closest("[data-del]");
+    if (c) {
+      try {
+        const data = await store.getBoard(c.dataset.copy); if (!data) return;
+        data.title = (data.title || "Board") + " (Kopie)"; data.live = false;
+        data.blocks.forEach((b) => { b.id = uid(); if (b.type === "poll") { b.open = false; b.reveal = false; b.round = 1; } if (b.type === "timer") { b.endsAt = null; b.paused = null; } });
+        const code = await store.createBoard(data);
+        if (prefs.map[c.dataset.copy]) { prefs.map[code] = prefs.map[c.dataset.copy]; await store.savePrefs(prefs); }
+        toast("Kopie erstellt"); teacherHome();
+      } catch (err) { toast(err.message); }
+    }
+    if (d) {
+      const code = d.dataset.del;
+      if (!confirm(`Board ${code} endgültig löschen? SuS verlieren den Zugang.`)) return;
+      try { await store.deleteBoard(code); } catch (err) { toast(err.message); }
+      teacherHome();
+    }
   });
   $("#logout")?.addEventListener("click", async () => { await A.signOut(); teacherHome(); });
   $("#create").onclick = async () => {
@@ -169,12 +221,6 @@ async function teacherHome() {
     }
     catch (e) { toast("Fehler: " + e.message, 5000); }
   };
-  $$("[data-del]").forEach((b) => b.onclick = async () => {
-    const code = b.dataset.del;
-    if (!confirm(`Board ${code} endgültig löschen? SuS verlieren den Zugang.`)) return;
-    try { await store.deleteBoard(code); } catch (e) { toast(e.message); }
-    teacherHome();
-  });
   if (store.keys) {
     $("#copykeys").onclick = () => { navigator.clipboard?.writeText($("#keys").value); toast("Kopiert"); };
     $("#importkeys").onclick = () => {
