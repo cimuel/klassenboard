@@ -393,10 +393,12 @@ main.fit { padding-top: .6em; padding-bottom: .6em; }
 .group b { hyphens: auto; overflow-wrap: normal; word-break: normal; }
 
 /* Farbige Felder */
-.block.colored { background: var(--blockbg); border-color: transparent; color: var(--fg); }
+.block.colored { background: color-mix(in srgb, var(--blockbg) var(--op, 100%), transparent); border-color: transparent; color: var(--fg); }
+.block.transl { background: color-mix(in srgb, var(--card) var(--op, 100%), transparent); }
+.block.blur { -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2); }
 .block.on-light { --fg: #1d2433; --muted: rgba(29,36,51,.68); --line: rgba(29,36,51,.14); --card: rgba(255,255,255,.62); --bg: rgba(255,255,255,.55); }
 .block.on-dark { --fg: #ffffff; --muted: rgba(255,255,255,.8); --line: rgba(255,255,255,.3); --card: rgba(255,255,255,.14); --bg: rgba(0,0,0,.18); --accent: #ffffff; }
-.block.glass { background: rgba(255,255,255,.62); -webkit-backdrop-filter: blur(12px) saturate(1.3); backdrop-filter: blur(12px) saturate(1.3); border: 1px solid rgba(255,255,255,.6); }
+.block.glass { -webkit-backdrop-filter: blur(12px) saturate(1.3); backdrop-filter: blur(12px) saturate(1.3); border: 1px solid rgba(255,255,255,.6); }
 .block.on-dark .opt.sel { background: rgba(255,255,255,.28); border-color: #fff; }
 .block.on-dark .btn.primary { background: #fff; color: #1d2433; border-color: #fff; }
 .block.on-dark .tex-unknown { color: #92400e; }
@@ -405,3 +407,10 @@ main.fit { padding-top: .6em; padding-bottom: .6em; }
 .bcopt.glass { background: linear-gradient(135deg, rgba(255,255,255,.9), rgba(200,220,255,.5)); }
 .bcopt.sel { outline: 3px solid var(--accent); outline-offset: 1px; }
 .colorsel { max-width: 9em; }
+
+/* Wenig Deckkraft: Schriftfarbe nach dem Hintergrund richten, nicht nach der Feldfarbe */
+body:not(.bg-dark) .block.lowop { --fg: #1d2433; --muted: rgba(29,36,51,.7); --line: rgba(29,36,51,.15); --card: rgba(255,255,255,.55); --bg: rgba(255,255,255,.5); color: var(--fg); }
+body.bg-dark .block.lowop { --fg: #ffffff; --muted: rgba(255,255,255,.8); --line: rgba(255,255,255,.3); --card: rgba(255,255,255,.14); --bg: rgba(0,0,0,.2); --accent: #ffffff; color: var(--fg); text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+.opsl { display: inline-flex; align-items: center; gap: .2em; font-size: .9em; color: var(--muted); }
+.opsl input { width: 5.5em; padding: 0; accent-color: var(--accent); }
+.opall input { width: 10em; vertical-align: middle; padding: 0; }

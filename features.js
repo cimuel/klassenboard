@@ -222,9 +222,11 @@ export const BLOCK_COLORS = [
   ["#fde2e4", "Rosa"], ["#ffe5d0", "Pfirsich"], ["#fff3c4", "Vanille"], ["#d8f3dc", "Mint"], ["#dbeafe", "Himmel"], ["#e9e2ff", "Lavendel"], ["#efe6da", "Sand"],
   ["#e63946", "Rot"], ["#f77f00", "Orange"], ["#ffbe0b", "Gelb"], ["#2a9d8f", "Türkis"], ["#2f9e44", "Grün"], ["#3a86ff", "Blau"], ["#8338ec", "Violett"], ["#ff006e", "Pink"], ["#264653", "Petrol"], ["#1f2937", "Nachtblau"],
 ];
-export function blockColorStyle(c) {
-  if (!c) return { cls: "", style: "" };
-  if (c === "glass") return { cls: "colored glass on-light", style: "" };
-  if (!/^#[0-9a-f]{6}$/i.test(c)) return { cls: "", style: "" };
-  return { cls: `colored ${isDark(c) ? "on-dark" : "on-light"}`, style: `--blockbg:${c}` };
+export function blockColorStyle(c, opIn) {
+  const valid = c === "glass" || /^#[0-9a-f]{6}$/i.test(c || "");
+  const op = Math.max(30, Math.min(100, +(opIn ?? (c === "glass" ? 60 : 100)) || 100));
+  const extra = op < 100 ? ` blur${op < 55 ? " lowop" : ""}` : "";
+  if (!valid) return op < 100 ? { cls: "transl" + extra, style: `--op:${op}%` } : { cls: "", style: "" };
+  const hex = c === "glass" ? "#ffffff" : c;
+  return { cls: `colored ${c === "glass" ? "glass " : ""}${isDark(hex) ? "on-dark" : "on-light"}${extra}`, style: `--blockbg:${hex};--op:${op}%` };
 }

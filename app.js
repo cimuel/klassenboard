@@ -504,7 +504,7 @@ function renderBlocks(container, board, role, code, opts = {}) {
     if (!el || el.dataset.sig !== sig) {
       const fresh = document.createElement("section");
       fresh.className = `block card type-${b.type}${b.hidden ? " hiddenblock" : ""} w-${WIDTHS[b.width] ? b.width : "half"} h-${HEIGHTS[b.height] ? b.height : "auto"}`;
-      const bc = blockColorStyle(b.bg || board.blockbg);
+      const bc = blockColorStyle(b.bg || board.blockbg, b.op ?? board.blockop);
       if (bc.cls) fresh.className += " " + bc.cls;
       if (bc.style) fresh.style.cssText = bc.style;
       fresh.dataset.id = b.id; fresh.dataset.sig = sig;
@@ -782,6 +782,7 @@ async function editorView(code) {
         <label class="small">Akzentfarbe <input type="color" id="accent" value="${esc(board.accent || "#2563eb")}"></label>
       </div>
       <div class="fld"><span>Farbe aller Felder (einzelne Felder kannst du im Feld mit 🎨 anders färben)</span>
+        <label class="small opall">◐ Deckkraft aller Felder <input type="range" min="30" max="100" step="5" id="blockop" value="${board.blockop ?? 100}"> <span id="blockopv">${board.blockop ?? 100} %</span></label>
         <div class="bcpicker">${BLOCK_COLORS.map(([v, l]) => `<button class="bcopt ${(board.blockbg || "") === v ? "sel" : ""} ${v === "glass" ? "glass" : ""}" data-blockbg="${v}" title="${l}" style="${v && v !== "glass" ? `background:${v}` : ""}">${v ? "" : "W"}</button>`).join("")}</div>
       </div>
       <p class="muted small">Eigene Bilder werden verkleinert und mit dem Board gespeichert. Nimm nur Bilder, die du verwenden darfst.</p>
@@ -808,6 +809,7 @@ async function editorView(code) {
         <select class="widthsel" data-width title="Breite im Querformat (Laptop/Beamer)">${Object.entries(WIDTHS).map(([k, v]) => `<option value="${k}" ${(b.width || "half") === k ? "selected" : ""}>▭ ${v}</option>`).join("")}</select>
         <select class="widthsel" data-height title="Höhe im Präsentationsmodus">${Object.entries(HEIGHTS).map(([k, v]) => `<option value="${k}" ${(b.height || "auto") === k ? "selected" : ""}>↕ ${v}</option>`).join("")}</select>
         <select class="widthsel colorsel" data-bcolor title="Farbe dieses Feldes"><option value="" ${!b.bg ? "selected" : ""}>🎨 ${board.blockbg ? "wie alle Felder" : "Weiss"}</option>${BLOCK_COLORS.slice(1).map(([v, l]) => `<option value="${v}" ${b.bg === v ? "selected" : ""}>🎨 ${l}</option>`).join("")}</select>
+        <label class="opsl" title="Deckkraft der Feldfarbe (30–100 %)">◐<input type="range" min="30" max="100" step="5" data-bop value="${b.op ?? board.blockop ?? ((b.bg || board.blockbg) === "glass" ? 60 : 100)}"></label>
         <button class="icon" data-tool="up" ${idx === 0 ? "disabled" : ""} title="Nach oben">▲</button>
         <button class="icon" data-tool="down" ${idx === n - 1 ? "disabled" : ""} title="Nach unten">▼</button>
         <button class="icon" data-tool="hide" title="Für SuS ein-/ausblenden">${b.hidden ? "🙈" : "👁"}</button>
@@ -838,6 +840,11 @@ async function editorView(code) {
       });
       const wsel = $("[data-width]", el);
       if (wsel) wsel.onchange = () => { const bb = board.blocks.find((x) => x.id === id); bb.width = wsel.value; draw(); persist(true); };
+      const osl = $("[data-bop]", el);
+      if (osl) {
+        osl.oninput = () => { const bb = board.blocks.find((x) => x.id === id); const bc = blockColorStyle(bb.bg || board.blockbg, +osl.value); el.style.cssText = bc.style; el.className = el.className.replace(/\b(colored|glass|on-dark|on-light|transl|blur|lowop)\b/g, "").replace(/\s+/g, " ").trim() + (bc.cls ? " " + bc.cls : ""); };
+        osl.onchange = () => { const bb = board.blocks.find((x) => x.id === id); bb.op = +osl.value; draw(); persist(true); };
+      }
       const csel = $("[data-bcolor]", el);
       if (csel) csel.onchange = () => { const bb = board.blocks.find((x) => x.id === id); if (csel.value) bb.bg = csel.value; else delete bb.bg; draw(); persist(true); };
       const hsel = $("[data-height]", el);
@@ -856,6 +863,8 @@ async function editorView(code) {
   draw();
   $("#title").oninput = (e) => { board.title = e.target.value; persist(); };
   $("#accent").oninput = (e) => { board.accent = e.target.value; setAccent(board.accent); persist(); };
+  $("#blockop").oninput = (e) => { $("#blockopv").textContent = e.target.value + " %"; };
+  $("#blockop").onchange = (e) => { const v = +e.target.value; if (v >= 100) delete board.blockop; else board.blockop = v; board.blocks.forEach((b) => delete b.op); draw(); persist(true); };
   $$("[data-blockbg]").forEach((x) => x.onclick = () => {
     if (x.dataset.blockbg) board.blockbg = x.dataset.blockbg; else delete board.blockbg;
     $$("[data-blockbg]").forEach((y) => y.classList.toggle("sel", y === x)); draw(); persist(true);
