@@ -13,7 +13,7 @@ export function pickSticker(current) {
       <div class="row"><input type="search" placeholder="Suchen, z.B. lesen, video, gruppe" data-q><button class="btn ghost" data-close>✕</button></div>
       <div class="stickergrid" data-grid></div>
       <div class="row center"><button class="btn" data-none>Kein Symbol</button></div>
-      <p class="muted small">Symbole: <a href="https://openmoji.org" target="_blank" rel="noopener">OpenMoji</a>, Lizenz CC BY-SA 4.0</p></div>`;
+      <p class="muted small">„Süss“ und „Bunt“: eigene Sticker dieser App. Übrige Symbole: <a href="https://openmoji.org" target="_blank" rel="noopener">OpenMoji</a>, Lizenz CC BY-SA 4.0</p></div>`;
     document.body.appendChild(m);
     const grid = m.querySelector("[data-grid]");
     const draw = (q) => {
