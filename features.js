@@ -117,6 +117,44 @@ export const BACKGROUNDS = {
   punkte: { label: "Punkte", group: "Muster", css: `background-color:#f7f7fb;background-image:radial-gradient(#c3c8d8 1.5px,transparent 1.6px);background-size:20px 20px` },
   formeln: { label: "Formeln", group: "Muster", css: `background-color:#eef3fb;background-image:${svg(`<svg xmlns='http://www.w3.org/2000/svg' width='260' height='200' font-family='serif' font-size='20' fill='#b8c7e0' fill-opacity='.9'><text x='10' y='40'>E=mc²</text><text x='140' y='70'>∫f(x)dx</text><text x='30' y='120'>a²+b²=c²</text><text x='170' y='160'>π</text><text x='70' y='185'>F=m·a</text><text x='190' y='25'>√2</text></svg>`)}` },
   pastell: { label: "Pastell", group: "Muster", css: `background:linear-gradient(135deg,#fde2e4 0%,#e2ece9 50%,#dfe7fd 100%)` },
+  v_sonnenuntergang: { label: "Sonnenuntergang", group: "Farbverläufe", css: `background:radial-gradient(at 15% 20%,#ff512f 0,transparent 55%),radial-gradient(at 85% 15%,#dd2476 0,transparent 50%),radial-gradient(at 70% 85%,#f09819 0,transparent 55%),linear-gradient(135deg,#ff512f,#f09819)`, dark: true },
+  v_flamingo: { label: "Flamingo", group: "Farbverläufe", css: `background:radial-gradient(at 15% 20%,#ee0979 0,transparent 55%),radial-gradient(at 85% 15%,#ff2d75 0,transparent 50%),radial-gradient(at 70% 85%,#ff6a00 0,transparent 55%),linear-gradient(135deg,#ee0979,#ff6a00)`, dark: true },
+  v_feuer: { label: "Feuer", group: "Farbverläufe", css: `background:radial-gradient(at 15% 20%,#f12711 0,transparent 55%),radial-gradient(at 85% 15%,#e4370c 0,transparent 50%),radial-gradient(at 70% 85%,#f5af19 0,transparent 55%),linear-gradient(135deg,#f12711,#f5af19)`, dark: true },
+  v_mango: { label: "Mango", group: "Farbverläufe", css: `background:radial-gradient(at 15% 20%,#ffe259 0,transparent 55%),radial-gradient(at 85% 15%,#ff7e5f 0,transparent 50%),radial-gradient(at 70% 85%,#ffa751 0,transparent 55%),linear-gradient(135deg,#ffe259,#ffa751)` },
+  v_smaragd: { label: "Smaragd", group: "Farbverläufe", css: `background:radial-gradient(at 15% 20%,#11998e 0,transparent 55%),radial-gradient(at 85% 15%,#0b7a75 0,transparent 50%),radial-gradient(at 70% 85%,#38ef7d 0,transparent 55%),linear-gradient(135deg,#11998e,#38ef7d)`, dark: true },
+  v_lagune: { label: "Lagune", group: "Farbverläufe", css: `background:radial-gradient(at 15% 20%,#00c6ff 0,transparent 55%),radial-gradient(at 85% 15%,#00e4d0 0,transparent 50%),radial-gradient(at 70% 85%,#0072ff 0,transparent 55%),linear-gradient(135deg,#00c6ff,#0072ff)`, dark: true },
+  v_ozean: { label: "Ozean", group: "Farbverläufe", css: `background:radial-gradient(at 15% 20%,#0052d4 0,transparent 55%),radial-gradient(at 85% 15%,#6fb1fc 0,transparent 50%),radial-gradient(at 70% 85%,#4364f7 0,transparent 55%),linear-gradient(135deg,#0052d4,#4364f7)`, dark: true },
+  v_beere: { label: "Beere", group: "Farbverläufe", css: `background:radial-gradient(at 15% 20%,#8e2de2 0,transparent 55%),radial-gradient(at 85% 15%,#c13584 0,transparent 50%),radial-gradient(at 70% 85%,#4a00e0 0,transparent 55%),linear-gradient(135deg,#8e2de2,#4a00e0)`, dark: true },
+  v_magenta: { label: "Magenta", group: "Farbverläufe", css: `background:radial-gradient(at 15% 20%,#c471f5 0,transparent 55%),radial-gradient(at 85% 15%,#7f53ac 0,transparent 50%),radial-gradient(at 70% 85%,#fa71cd 0,transparent 55%),linear-gradient(135deg,#c471f5,#fa71cd)`, dark: true },
+  v_polarlicht: { label: "Polarlicht", group: "Farbverläufe", css: `background:radial-gradient(at 15% 20%,#00c9ff 0,transparent 55%),radial-gradient(at 85% 15%,#3a7bd5 0,transparent 50%),radial-gradient(at 70% 85%,#92fe9d 0,transparent 55%),linear-gradient(135deg,#00c9ff,#92fe9d)` },
+  v_tiefsee: { label: "Tiefsee", group: "Farbverläufe", css: `background:radial-gradient(at 15% 20%,#0f2027 0,transparent 55%),radial-gradient(at 85% 15%,#203a43 0,transparent 50%),radial-gradient(at 70% 85%,#2c5364 0,transparent 55%),linear-gradient(135deg,#0f2027,#2c5364)`, dark: true },
+  v_mitternacht: { label: "Mitternacht", group: "Farbverläufe", css: `background:radial-gradient(at 15% 20%,#141e30 0,transparent 55%),radial-gradient(at 85% 15%,#3a1c71 0,transparent 50%),radial-gradient(at 70% 85%,#243b55 0,transparent 55%),linear-gradient(135deg,#141e30,#243b55)`, dark: true },
+  p_zuckerwatte: { label: "Zuckerwatte", group: "Pastell", css: `background:radial-gradient(at 15% 20%,#fbc2eb 0,transparent 55%),radial-gradient(at 85% 15%,#fde2f3 0,transparent 50%),radial-gradient(at 70% 85%,#a6c1ee 0,transparent 55%),linear-gradient(135deg,#fbc2eb,#a6c1ee)` },
+  p_pfirsich: { label: "Pfirsich", group: "Pastell", css: `background:radial-gradient(at 15% 20%,#ffecd2 0,transparent 55%),radial-gradient(at 85% 15%,#ffd6c9 0,transparent 50%),radial-gradient(at 70% 85%,#fcb69f 0,transparent 55%),linear-gradient(135deg,#ffecd2,#fcb69f)` },
+  p_minze: { label: "Minze", group: "Pastell", css: `background:radial-gradient(at 15% 20%,#d4fc79 0,transparent 55%),radial-gradient(at 85% 15%,#c9f7e4 0,transparent 50%),radial-gradient(at 70% 85%,#96e6a1 0,transparent 55%),linear-gradient(135deg,#d4fc79,#96e6a1)` },
+  p_lavendel: { label: "Lavendel", group: "Pastell", css: `background:radial-gradient(at 15% 20%,#e0c3fc 0,transparent 55%),radial-gradient(at 85% 15%,#f3e7ff 0,transparent 50%),radial-gradient(at 70% 85%,#8ec5fc 0,transparent 55%),linear-gradient(135deg,#e0c3fc,#8ec5fc)` },
+  p_himmel: { label: "Himmelblau", group: "Pastell", css: `background:radial-gradient(at 15% 20%,#a1c4fd 0,transparent 55%),radial-gradient(at 85% 15%,#e0f2ff 0,transparent 50%),radial-gradient(at 70% 85%,#c2e9fb 0,transparent 55%),linear-gradient(135deg,#a1c4fd,#c2e9fb)` },
+  p_morgenrot: { label: "Morgenrot", group: "Pastell", css: `background:radial-gradient(at 15% 20%,#ff9a9e 0,transparent 55%),radial-gradient(at 85% 15%,#fad0c4 0,transparent 50%),radial-gradient(at 70% 85%,#fecfef 0,transparent 55%),linear-gradient(135deg,#ff9a9e,#fecfef)` },
+  p_sorbet: { label: "Sorbet", group: "Pastell", css: `background:radial-gradient(at 15% 20%,#fbd3e9 0,transparent 55%),radial-gradient(at 85% 15%,#fff1c1 0,transparent 50%),radial-gradient(at 70% 85%,#bbd2c5 0,transparent 55%),linear-gradient(135deg,#fbd3e9,#bbd2c5)` },
+  p_vanille: { label: "Vanille", group: "Pastell", css: `background:radial-gradient(at 15% 20%,#fdfcfb 0,transparent 55%),radial-gradient(at 85% 15%,#f6e7d7 0,transparent 50%),radial-gradient(at 70% 85%,#e2d1c3 0,transparent 55%),linear-gradient(135deg,#fdfcfb,#e2d1c3)` },
+  p_fruehlingswiese: { label: "Frühlingswiese", group: "Pastell", css: `background:radial-gradient(at 15% 20%,#e0f7c8 0,transparent 55%),radial-gradient(at 85% 15%,#c8e6f7 0,transparent 50%),radial-gradient(at 70% 85%,#fef9d7 0,transparent 55%),linear-gradient(135deg,#e0f7c8,#fef9d7)` },
+  p_regenbogen: { label: "Regenbogen pastell", group: "Pastell", css: `background:radial-gradient(at 15% 20%,#ffd1dc 0,transparent 55%),radial-gradient(at 85% 15%,#c1f0d1 0,transparent 50%),radial-gradient(at 70% 85%,#fff3b0 0,transparent 55%),linear-gradient(135deg,#ffd1dc,#fff3b0)` },
+  pp_herbstlaub: { label: "Herbstlaub", group: "Packpapier", css: tile("pp_herbstlaub", "#fbf1dc", 360) },
+  pp_eicheln: { label: "Eicheln & Pilze", group: "Packpapier", css: tile("pp_eicheln", "#f3e3c3", 360) },
+  pp_blumen_pastell: { label: "Blumen pastell", group: "Packpapier", css: tile("pp_blumen_pastell", "#fdf1f3", 360) },
+  pp_blumenwiese: { label: "Blumenwiese", group: "Packpapier", css: tile("pp_blumenwiese", "#fff8e8", 360) },
+  pp_sommer: { label: "Sommer", group: "Packpapier", css: tile("pp_sommer", "#fff4dc", 360) },
+  pp_regenbogen: { label: "Regenbogen", group: "Packpapier", css: tile("pp_regenbogen", "#f7f3ff", 360) },
+  pp_ostern: { label: "Ostereier", group: "Packpapier", css: tile("pp_ostern", "#eef7ee", 360) },
+  pp_halloween_beige: { label: "Halloween hell", group: "Packpapier", css: tile("pp_halloween_beige", "#f1e4cf", 360) },
+  pp_halloween_lila: { label: "Halloween lila", group: "Packpapier", css: tile("pp_halloween_lila", "#4b2a6b", 360), dark: true },
+  pp_lebkuchen: { label: "Lebkuchen", group: "Packpapier", css: tile("pp_lebkuchen", "#6f8f7a", 360), dark: true },
+  pp_weihnachten_rot: { label: "Weihnachten rot", group: "Packpapier", css: tile("pp_weihnachten_rot", "#c8262d", 360), dark: true },
+  pp_weihnachten_nacht: { label: "Weihnachtsnacht", group: "Packpapier", css: tile("pp_weihnachten_nacht", "#1d3557", 360), dark: true },
+  n_bergsee: { label: "Bergsee", group: "Natur", css: `background:#9fd0f5 url("backgrounds/n_bergsee.jpg") center/cover no-repeat` },
+  n_winterabend: { label: "Winterabend", group: "Natur", css: `background:#9d5fa6 url("backgrounds/n_winterabend.jpg") center/cover no-repeat` },
+  n_nordlicht: { label: "Nordlicht über dem See", group: "Natur", css: `background:#0b1d3a url("backgrounds/n_nordlicht.jpg") center/cover no-repeat`, dark: true },
+  n_galaxie: { label: "Galaxie", group: "Natur", css: `background:#04030c url("backgrounds/n_galaxie.jpg") center/cover no-repeat`, dark: true },
   schiefer: { label: "Schiefertafel", group: "Wandtafel", css: scene("schiefer", "#26332f").replace("center bottom/cover", "center/cover"), dark: true },
   kreide: { label: "Grüne Tafel", group: "Wandtafel", css: `background-color:#24463a;background-image:radial-gradient(rgba(255,255,255,.06) 1px,transparent 1px);background-size:6px 6px`, dark: true },
   tiere: { label: "Tiere", group: "Tiere", css: tile("tiere", "#fdf3e1") },
@@ -154,7 +192,7 @@ export function applyBackground(board) {
   document.body.classList.toggle("bg-dark", !!dark);
   document.body.classList.toggle("has-bg", !!css);
 }
-const isDark = (hex) => { const n = parseInt((hex || "#ffffff").slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 140; };
+export const isDark = (hex) => { const n = parseInt((hex || "#ffffff").slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 140; };
 
 // Bild verkleinern (damit es in die Datenbank passt), Rückgabe: data-URL
 export function shrinkImage(file, maxW = 1600, quality = 0.7) {
@@ -177,3 +215,16 @@ export function shrinkImage(file, maxW = 1600, quality = 0.7) {
 // ---------------------------------------------------------------- Ordner
 export const FOLDER_COLORS = ["#22d3ee", "#475569", "#f97316", "#a855f7", "#facc15", "#22c55e", "#ef4444", "#3b82f6", "#ec4899"];
 export const folderIcon = (color) => `<svg class="foldericon" viewBox="0 0 24 20" aria-hidden="true"><path fill="${esc(color)}" d="M2 2.5A2.5 2.5 0 0 1 4.5 0h5.2l2.4 2.6h7.4A2.5 2.5 0 0 1 22 5.1v12.4a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 17.5z"/></svg>`;
+
+// Blockfarben: Pastell, satt, Glas
+export const BLOCK_COLORS = [
+  ["", "Standard (weiss)"], ["glass", "Glas (durchscheinend)"],
+  ["#fde2e4", "Rosa"], ["#ffe5d0", "Pfirsich"], ["#fff3c4", "Vanille"], ["#d8f3dc", "Mint"], ["#dbeafe", "Himmel"], ["#e9e2ff", "Lavendel"], ["#efe6da", "Sand"],
+  ["#e63946", "Rot"], ["#f77f00", "Orange"], ["#ffbe0b", "Gelb"], ["#2a9d8f", "Türkis"], ["#2f9e44", "Grün"], ["#3a86ff", "Blau"], ["#8338ec", "Violett"], ["#ff006e", "Pink"], ["#264653", "Petrol"], ["#1f2937", "Nachtblau"],
+];
+export function blockColorStyle(c) {
+  if (!c) return { cls: "", style: "" };
+  if (c === "glass") return { cls: "colored glass on-light", style: "" };
+  if (!/^#[0-9a-f]{6}$/i.test(c)) return { cls: "", style: "" };
+  return { cls: `colored ${isDark(c) ? "on-dark" : "on-light"}`, style: `--blockbg:${c}` };
+}

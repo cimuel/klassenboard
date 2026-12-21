@@ -1,7 +1,7 @@
 import { store } from "./store.js";
 import { esc, md, drawChart, fmtTime, tally, resultsHTML, compileExpr, texProblems, parseFnLines, legendHTML, fnLetter, fnLabel, color } from "./render.js";
 import { uid } from "./adapters/common.js";
-import { stickerImg, pickSticker, embedHTML, makeGroups, BACKGROUNDS, applyBackground, shrinkImage, FOLDER_COLORS, folderIcon } from "./features.js";
+import { stickerImg, pickSticker, embedHTML, makeGroups, BACKGROUNDS, applyBackground, shrinkImage, FOLDER_COLORS, folderIcon, BLOCK_COLORS, blockColorStyle } from "./features.js";
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -499,11 +499,14 @@ function renderBlocks(container, board, role, code, opts = {}) {
   const existing = new Map($$(":scope > .block", container).map((el) => [el.dataset.id, el]));
   const keep = new Set();
   blocks.forEach((b, idx) => {
-    const sig = JSON.stringify(b) + "|" + (opts.sigExtra ? opts.sigExtra(b) : "");
+    const sig = JSON.stringify(b) + "|" + (board.blockbg || "") + "|" + (opts.sigExtra ? opts.sigExtra(b) : "");
     let el = existing.get(b.id);
     if (!el || el.dataset.sig !== sig) {
       const fresh = document.createElement("section");
       fresh.className = `block card type-${b.type}${b.hidden ? " hiddenblock" : ""} w-${WIDTHS[b.width] ? b.width : "half"} h-${HEIGHTS[b.height] ? b.height : "auto"}`;
+      const bc = blockColorStyle(b.bg || board.blockbg);
+      if (bc.cls) fresh.className += " " + bc.cls;
+      if (bc.style) fresh.style.cssText = bc.style;
       fresh.dataset.id = b.id; fresh.dataset.sig = sig;
       fresh.innerHTML = (opts.wrap ? opts.wrap(b, idx, blocks.length) : "") + `<div class="blockbody">${blockHTML(b, role, code)}</div>`;
       if (el) el.replaceWith(fresh); else container.appendChild(fresh);
@@ -778,6 +781,9 @@ async function editorView(code) {
         <input id="bgurl" class="small" placeholder="…oder Bild-Adresse https://" value="${esc(board.bg?.kind === "image" && board.bg.value.startsWith("https") ? board.bg.value : "")}" style="max-width:22em">
         <label class="small">Akzentfarbe <input type="color" id="accent" value="${esc(board.accent || "#2563eb")}"></label>
       </div>
+      <div class="fld"><span>Farbe aller Felder (einzelne Felder kannst du im Feld mit 🎨 anders färben)</span>
+        <div class="bcpicker">${BLOCK_COLORS.map(([v, l]) => `<button class="bcopt ${(board.blockbg || "") === v ? "sel" : ""} ${v === "glass" ? "glass" : ""}" data-blockbg="${v}" title="${l}" style="${v && v !== "glass" ? `background:${v}` : ""}">${v ? "" : "W"}</button>`).join("")}</div>
+      </div>
       <p class="muted small">Eigene Bilder werden verkleinert und mit dem Board gespeichert. Nimm nur Bilder, die du verwenden darfst.</p>
     </details>
   </main>`;
@@ -801,6 +807,7 @@ async function editorView(code) {
       <span class="btns">
         <select class="widthsel" data-width title="Breite im Querformat (Laptop/Beamer)">${Object.entries(WIDTHS).map(([k, v]) => `<option value="${k}" ${(b.width || "half") === k ? "selected" : ""}>▭ ${v}</option>`).join("")}</select>
         <select class="widthsel" data-height title="Höhe im Präsentationsmodus">${Object.entries(HEIGHTS).map(([k, v]) => `<option value="${k}" ${(b.height || "auto") === k ? "selected" : ""}>↕ ${v}</option>`).join("")}</select>
+        <select class="widthsel colorsel" data-bcolor title="Farbe dieses Feldes"><option value="" ${!b.bg ? "selected" : ""}>🎨 ${board.blockbg ? "wie alle Felder" : "Weiss"}</option>${BLOCK_COLORS.slice(1).map(([v, l]) => `<option value="${v}" ${b.bg === v ? "selected" : ""}>🎨 ${l}</option>`).join("")}</select>
         <button class="icon" data-tool="up" ${idx === 0 ? "disabled" : ""} title="Nach oben">▲</button>
         <button class="icon" data-tool="down" ${idx === n - 1 ? "disabled" : ""} title="Nach unten">▼</button>
         <button class="icon" data-tool="hide" title="Für SuS ein-/ausblenden">${b.hidden ? "🙈" : "👁"}</button>
@@ -831,6 +838,8 @@ async function editorView(code) {
       });
       const wsel = $("[data-width]", el);
       if (wsel) wsel.onchange = () => { const bb = board.blocks.find((x) => x.id === id); bb.width = wsel.value; draw(); persist(true); };
+      const csel = $("[data-bcolor]", el);
+      if (csel) csel.onchange = () => { const bb = board.blocks.find((x) => x.id === id); if (csel.value) bb.bg = csel.value; else delete bb.bg; draw(); persist(true); };
       const hsel = $("[data-height]", el);
       if (hsel) hsel.onchange = () => { const bb = board.blocks.find((x) => x.id === id); bb.height = hsel.value; draw(); persist(true); };
       const b = board.blocks.find((x) => x.id === id);
@@ -847,6 +856,10 @@ async function editorView(code) {
   draw();
   $("#title").oninput = (e) => { board.title = e.target.value; persist(); };
   $("#accent").oninput = (e) => { board.accent = e.target.value; setAccent(board.accent); persist(); };
+  $$("[data-blockbg]").forEach((x) => x.onclick = () => {
+    if (x.dataset.blockbg) board.blockbg = x.dataset.blockbg; else delete board.blockbg;
+    $$("[data-blockbg]").forEach((y) => y.classList.toggle("sel", y === x)); draw(); persist(true);
+  });
   const setBg = (bg) => { board.bg = bg; applyBackground(board); persist(true); };
   $$("[data-bg]").forEach((x) => x.onclick = () => { setBg(x.dataset.bg === "none" ? null : { kind: "preset", value: x.dataset.bg }); $$("[data-bg]").forEach((y) => y.classList.toggle("sel", y === x)); });
   $("#bgcolor").onchange = (e) => setBg({ kind: "color", value: e.target.value });

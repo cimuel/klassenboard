@@ -276,7 +276,7 @@ const charts = new WeakMap();
 export function drawChart(canvas, b, opts = {}) {
   if (!window.Chart) return;
   const old = charts.get(canvas); if (old) old.destroy();
-  const css = getComputedStyle(document.documentElement);
+  const css = getComputedStyle(canvas.isConnected ? canvas : document.documentElement);
   const fg = css.getPropertyValue("--fg").trim() || "#222";
   const grid = css.getPropertyValue("--line").trim() || "#ddd";
   let cfg;
