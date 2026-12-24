@@ -414,3 +414,13 @@ body.bg-dark .block.lowop { --fg: #ffffff; --muted: rgba(255,255,255,.8); --line
 .opsl { display: inline-flex; align-items: center; gap: .2em; font-size: .9em; color: var(--muted); }
 .opsl input { width: 5.5em; padding: 0; accent-color: var(--accent); }
 .opall input { width: 10em; vertical-align: middle; padding: 0; }
+
+/* Textausrichtung pro Feld (Standard: mittig) */
+.block.al-center .blockbody { text-align: center; }
+.block.al-right .blockbody { text-align: right; }
+.block.al-center .blockbody :is(.md ul, .md ol), .block.al-right .blockbody :is(.md ul, .md ol) { display: inline-block; text-align: left; margin-left: 0; margin-right: 0; }
+.block.al-center .blockbody .md table { margin-left: auto; margin-right: auto; }
+.block.al-right .blockbody .md table { margin-left: auto; }
+.block.al-center .blockbody .row, .block.al-center .blockbody .pollctl, .block.al-center .blockbody .chartlegend { justify-content: center; }
+.block.al-right .blockbody .row, .block.al-right .blockbody .pollctl { justify-content: flex-end; }
+.block:not(.al-left) .blockbody .todo li label, .block:not(.al-left) .blockbody .barrow, .block:not(.al-left) .blockbody .rule { text-align: left; }

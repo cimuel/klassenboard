@@ -278,6 +278,7 @@ const BLOCKS = {
 };
 // Breite eines Feldes im Querformat (Laptop, Beamer, Tablet quer). Auf dem Handy immer untereinander.
 const WIDTHS = { full: "Ganze Breite", two: "Zwei Drittel", half: "Halbe Breite", third: "Ein Drittel" };
+const ALIGNS = { center: "Mittig", left: "Linksbündig", right: "Rechtsbündig" };
 const HEIGHTS = { auto: "Höhe automatisch", full: "Ganze Höhe", two: "Zwei Drittel hoch", half: "Halbe Höhe", third: "Ein Drittel hoch" };
 // Farbe so anpassen, dass sie auf den Karten lesbar ist (dunkler Modus: aufhellen, heller Modus: abdunkeln)
 const darkUI = () => window.matchMedia?.("(prefers-color-scheme: dark)").matches;
@@ -503,7 +504,7 @@ function renderBlocks(container, board, role, code, opts = {}) {
     let el = existing.get(b.id);
     if (!el || el.dataset.sig !== sig) {
       const fresh = document.createElement("section");
-      fresh.className = `block card type-${b.type}${b.hidden ? " hiddenblock" : ""} w-${WIDTHS[b.width] ? b.width : "half"} h-${HEIGHTS[b.height] ? b.height : "auto"}`;
+      fresh.className = `block card type-${b.type}${b.hidden ? " hiddenblock" : ""} w-${WIDTHS[b.width] ? b.width : "half"} h-${HEIGHTS[b.height] ? b.height : "auto"} al-${ALIGNS[b.align] ? b.align : "center"}`;
       const bc = blockColorStyle(b.bg || board.blockbg, b.op ?? board.blockop);
       if (bc.cls) fresh.className += " " + bc.cls;
       if (bc.style) fresh.style.cssText = bc.style;
@@ -808,6 +809,7 @@ async function editorView(code) {
       <span class="btns">
         <select class="widthsel" data-width title="Breite im Querformat (Laptop/Beamer)">${Object.entries(WIDTHS).map(([k, v]) => `<option value="${k}" ${(b.width || "half") === k ? "selected" : ""}>▭ ${v}</option>`).join("")}</select>
         <select class="widthsel" data-height title="Höhe im Präsentationsmodus">${Object.entries(HEIGHTS).map(([k, v]) => `<option value="${k}" ${(b.height || "auto") === k ? "selected" : ""}>↕ ${v}</option>`).join("")}</select>
+        <select class="widthsel" data-align title="Textausrichtung">${Object.entries(ALIGNS).map(([k, v]) => `<option value="${k}" ${(b.align || "center") === k ? "selected" : ""}>${k === "left" ? "⇤" : k === "right" ? "⇥" : "↔"} ${v}</option>`).join("")}</select>
         <select class="widthsel colorsel" data-bcolor title="Farbe dieses Feldes"><option value="" ${!b.bg ? "selected" : ""}>🎨 ${board.blockbg ? "wie alle Felder" : "Weiss"}</option>${BLOCK_COLORS.slice(1).map(([v, l]) => `<option value="${v}" ${b.bg === v ? "selected" : ""}>🎨 ${l}</option>`).join("")}</select>
         <label class="opsl" title="Deckkraft der Feldfarbe (30–100 %)">◐<input type="range" min="30" max="100" step="5" data-bop value="${b.op ?? board.blockop ?? ((b.bg || board.blockbg) === "glass" ? 60 : 100)}"></label>
         <button class="icon" data-tool="up" ${idx === 0 ? "disabled" : ""} title="Nach oben">▲</button>
@@ -840,6 +842,8 @@ async function editorView(code) {
       });
       const wsel = $("[data-width]", el);
       if (wsel) wsel.onchange = () => { const bb = board.blocks.find((x) => x.id === id); bb.width = wsel.value; draw(); persist(true); };
+      const asel = $("[data-align]", el);
+      if (asel) asel.onchange = () => { const bb = board.blocks.find((x) => x.id === id); if (asel.value === "center") delete bb.align; else bb.align = asel.value; draw(); persist(true); };
       const osl = $("[data-bop]", el);
       if (osl) {
         osl.oninput = () => { const bb = board.blocks.find((x) => x.id === id); const bc = blockColorStyle(bb.bg || board.blockbg, +osl.value); el.style.cssText = bc.style; el.className = el.className.replace(/\b(colored|glass|on-dark|on-light|transl|blur|lowop)\b/g, "").replace(/\s+/g, " ").trim() + (bc.cls ? " " + bc.cls : ""); };
