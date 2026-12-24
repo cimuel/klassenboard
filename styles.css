@@ -424,3 +424,4 @@ body.bg-dark .block.lowop { --fg: #ffffff; --muted: rgba(255,255,255,.8); --line
 .block.al-center .blockbody .row, .block.al-center .blockbody .pollctl, .block.al-center .blockbody .chartlegend { justify-content: center; }
 .block.al-right .blockbody .row, .block.al-right .blockbody .pollctl { justify-content: flex-end; }
 .block:not(.al-left) .blockbody .todo li label, .block:not(.al-left) .blockbody .barrow, .block:not(.al-left) .blockbody .rule { text-align: left; }
+.options.preview:not(.graphopts) { grid-template-columns: repeat(auto-fit, minmax(16em, 1fr)); }

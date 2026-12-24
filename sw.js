@@ -1,5 +1,5 @@
 // Service Worker: App-Dateien offline verfügbar machen. Daten (Boards) kommen immer live.
-const VERSION = "kb-v20";
+const VERSION = "kb-v21";
 const CORE = [
   "./", "index.html", "styles.css", "app.js", "render.js", "store.js", "config.js",
   "adapters/common.js", "features.js", "stickers.js", "adapters/demo.js", "adapters/selfhost.js", "adapters/firebase.js",

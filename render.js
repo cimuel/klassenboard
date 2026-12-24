@@ -303,8 +303,11 @@ export function drawChart(canvas, b, opts = {}) {
     const scale = (min, max, title) => ({ type: "linear", min, max, title: { display: !mini && !!title, text: title, color: fg, font: mathFont },
       grid: { color: (c) => (c.tick && c.tick.value === 0 ? fg : grid) }, ticks });
     const num = (x) => (x === "" || x == null || isNaN(+x) ? undefined : +x);
+    const yScale = scale(num(b.ymin), num(b.ymax), b.ylabel || (fns[0]?.call ? `${fns[0].name}(${v})` : "y"));
+    if (opts.ystep) yScale.ticks = { ...ticks, stepSize: opts.ystep, maxTicksLimit: 12 };
     cfg = { type: "line", data: { datasets }, options: { animation: false, maintainAspectRatio: false, parsing: false,
-      scales: { x: scale(xmin, xmax, b.xlabel || v), y: scale(num(b.ymin), num(b.ymax), b.ylabel || (fns[0]?.call ? `${fns[0].name}(${v})` : "y")) },
+      scales: { x: scale(xmin, xmax, b.xlabel || v), y: yScale },
+
       plugins: { legend: { display: false }, tooltip: { enabled: !mini } } } };
     if (document.fonts && !opts.fontsReady) document.fonts.load("16px KaTeX_Math").then(() => { if (charts.get(canvas)) drawChart(canvas, b, { ...opts, fontsReady: true }); }).catch(() => {});
   } else {

@@ -419,7 +419,7 @@ function blockHTML(b, role, code) {
         if (mine && b.open) body += `<p class="muted small">✓ Antwort gesendet</p>`;
         body += `<div class="results" ${b.reveal ? "" : "hidden"}></div>`;
       } else {
-        if (hasGraphs(b)) body += `<div class="options graphopts preview">${(b.options || []).map((o, k) => `<div class="opt ${b.showCorrect && b.correct?.includes(o.id) ? "correct" : ""}">${optInner(b, o, k)}</div>`).join("")}</div>`;
+        if (b.kind === "single" || b.kind === "multi") body += `<div class="options ${hasGraphs(b) ? "graphopts" : ""} preview">${(b.options || []).map((o, k) => `<div class="opt ${b.showCorrect && b.correct?.includes(o.id) ? "correct" : ""}">${optInner(b, o, k)}</div>`).join("")}</div>`;
         body += `<div class="row wrap-row pollctl">
           <span class="pill ${b.open ? "on" : ""}">${b.open ? "● offen" : "geschlossen"}</span>
           <button class="btn ${b.open ? "" : "primary"}" data-act="popen">${b.open ? "Schliessen" : "Öffnen"}</button>
@@ -439,6 +439,7 @@ const optInner = (b, o, k) => `${o.fn && o.fn.trim() ? `<div class="minichart"><
 function drawMinis(el, b) {
   const xmin = b.gxmin === "" || b.gxmin == null || isNaN(+b.gxmin) ? -5 : +b.gxmin, xmax = b.gxmax === "" || b.gxmax == null || isNaN(+b.gxmax) ? 5 : +b.gxmax;
   let ymin = b.gymin === "" || b.gymin == null || isNaN(+b.gymin) ? null : +b.gymin, ymax = b.gymax === "" || b.gymax == null || isNaN(+b.gymax) ? null : +b.gymax;
+  let ystep = null;
   if (ymin == null || ymax == null) {
     let lo = Infinity, hi = -Infinity;
     (b.options || []).forEach((o) => parseFnLines(o.fn).forEach((fn) => { if (!fn.f) return; for (let j = 0; j <= 100; j++) { const y = fn.f(xmin + (xmax - xmin) * j / 100); if (isFinite(y) && Math.abs(y) < 1e6) { lo = Math.min(lo, y); hi = Math.max(hi, y); } } }));
@@ -447,10 +448,11 @@ function drawMinis(el, b) {
     const raw = (hi - lo) / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
     const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((x) => x >= raw);
     if (ymin == null) ymin = Math.floor(lo / step - 0.05) * step; if (ymax == null) ymax = Math.ceil(hi / step + 0.05) * step;
+    ystep = (ymax - ymin) / step <= 6 ? step : step * 2;
   }
   $$("canvas[data-mini]", el).forEach((c) => {
     const o = b.options[+c.dataset.mini]; if (!o) return;
-    drawChart(c, { kind: "function", functions: o.fn, xmin, xmax, ymin, ymax }, { mini: true });
+    drawChart(c, { kind: "function", functions: o.fn, xmin, xmax, ymin, ymax }, { mini: true, ystep });
   });
 }
 const localOff = {};
