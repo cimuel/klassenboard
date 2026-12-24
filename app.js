@@ -67,6 +67,28 @@ function home() {
   };
 }
 
+// Board-Datei prüfen und für ein neues Board vorbereiten (neue IDs, nicht geteilt, Umfragen zurückgesetzt)
+function boardFromFile(obj) {
+  const d = obj && obj.board ? obj.board : obj;
+  if (!d || !Array.isArray(d.blocks)) throw new Error("Keine Board-Datei");
+  const blocks = d.blocks.filter((b) => b && BLOCKS[b.type]).map((b) => {
+    const c = JSON.parse(JSON.stringify(b)); c.id = uid();
+    (c.items || []).forEach((it) => { it.id = uid(); });
+    if (Array.isArray(c.options)) { const map = {}; c.options.forEach((o) => { const n = uid(); map[o.id] = n; o.id = n; }); c.correct = (c.correct || []).map((x) => map[x]).filter(Boolean); }
+    (c.teams || []).forEach((t) => { t.id = uid(); });
+    if (c.type === "poll") { c.open = false; c.reveal = false; c.showCorrect = false; c.round = 1; }
+    if (c.type === "timer") { c.endsAt = null; c.paused = null; }
+    if (c.type === "groups") { c.groups = (c.groups || []).map((g) => ({ n: g.n ?? (g.names || []).length })); c.publishNames = false; c.classId = ""; }
+    return c;
+  });
+  if (!blocks.length) throw new Error("Das Board enthält keine bekannten Felder");
+  const keep = ["title", "accent", "bg", "blockbg", "blockop"];
+  const out = { live: false, blocks, updatedAt: Date.now() };
+  keep.forEach((k) => { if (d[k] != null) out[k] = d[k]; });
+  out.title = String(out.title || "Importiertes Board").slice(0, 120);
+  return out;
+}
+
 // ------------------------------------------------------------- LP: Übersicht
 async function teacherHome() {
   const A = store.teacherAuth;
@@ -102,6 +124,7 @@ async function teacherHome() {
             ${F.length ? `<select class="movesel small" data-move="${b.code}" title="In Ordner verschieben"><option value="">📁 kein Ordner</option>${folderOptions(folderOf(b))}</select>` : ""}
             <a class="btn" href="#/lp/${b.code}">Bearbeiten</a><a class="btn" href="#/show/${b.code}">Präsentieren</a>
             <button class="btn ghost" data-copy="${b.code}" title="Kopie erstellen">⧉</button>
+            <button class="btn ghost" data-export="${b.code}" title="Als Datei speichern (zum Weitergeben oder Sichern)">⬇</button>
             <button class="btn ghost danger" data-del="${b.code}" title="Löschen">🗑</button></div>
         </div>`;
   const norm = (t) => (t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -141,7 +164,8 @@ async function teacherHome() {
         : `<div><b>🏫 Klassenzimmer-Code</b><div class="small muted">Ein fester Code für alle Klassen: SuS öffnen die App und sehen sofort dein gerade geteiltes Board, ohne jedes Mal einen neuen Code.</div></div>
             <button class="btn primary" id="mkroom">Erstellen</button>`}</div>
       <div class="row"><input id="search" type="search" placeholder="🔍 Alle Boards durchsuchen …" autocomplete="off"></div>
-      <div class="row"><input id="newtitle" placeholder="Titel, z.B. 3a Mathe – Funktionen"><button id="create" class="btn primary">+ Neues Board${curF ? ` in „${esc(curF.name)}“` : ""}</button></div>
+      <div class="row"><input id="newtitle" placeholder="Titel, z.B. 3a Mathe – Funktionen"><button id="create" class="btn primary">+ Neues Board${curF ? ` in „${esc(curF.name)}“` : ""}</button>
+        <label class="btn" title="Board-Datei (.json) einlesen, z.B. von einer Kollegin oder von Claude">⬆ Board-Datei importieren<input type="file" accept=".json,application/json" id="importboard" hidden></label></div>
       <div class="boardlist">${listHTML("")}</div>
       ${store.keys ? `<details class="card"><summary>Boards auf anderes Gerät übertragen</summary>
         <p class="small muted">Dein Bearbeitungsrecht ist ein geheimer Schlüssel, der nur auf diesem Gerät liegt. Kopiere den Text und füge ihn auf dem anderen Gerät ein. Nicht an SuS weitergeben!</p>
@@ -200,6 +224,18 @@ async function teacherHome() {
   });
   blist.addEventListener("click", async (e) => {
     if (e.target.closest("#newsub")) return newFolder(cur);
+    const ex = e.target.closest("[data-export]");
+    if (ex) {
+      try {
+        const data = await store.getBoard(ex.dataset.export); if (!data) return;
+        const out = { klassenboard: 1, board: { ...data, live: false } };
+        const blob = new Blob([JSON.stringify(out, null, 2)], { type: "application/json" });
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+        a.download = (data.title || "board").replace(/[^\wäöüÄÖÜ -]+/g, "").trim().replace(/\s+/g, "-") + ".klassenboard.json";
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      } catch (err) { toast(err.message); }
+      return;
+    }
     const c = e.target.closest("[data-copy]"), d = e.target.closest("[data-del]");
     if (c) {
       try {
@@ -218,6 +254,16 @@ async function teacherHome() {
       teacherHome();
     }
   });
+  $("#importboard").onchange = async (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    try {
+      if (file.size > 900000) throw new Error("Datei zu gross (max. 900 KB)");
+      const data = boardFromFile(JSON.parse(await file.text()));
+      const code = await store.createBoard(data);
+      if (curF) { prefs.map[code] = curF.id; await store.savePrefs(prefs).catch(() => {}); }
+      toast(`„${data.title}“ importiert`); teacherHome();
+    } catch (err) { toast("Import fehlgeschlagen: " + err.message, 6000); }
+  };
   $("#logout")?.addEventListener("click", async () => { await A.signOut(); teacherHome(); });
   $("#create").onclick = async () => {
     const title = $("#newtitle").value.trim() || "Neues Board";
