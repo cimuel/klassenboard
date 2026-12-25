@@ -368,13 +368,13 @@ function blockHTML(b, role, code) {
     }
     case "image": return b.url ? `<figure><img src="${esc(b.url)}" alt="${esc(b.caption)}" loading="lazy" referrerpolicy="no-referrer"><figcaption class="md">${md(b.caption)}</figcaption></figure>` : `<p class="muted">Kein Bild gewählt.</p>`;
     case "todo": {
-      const done = (id) => role === "student" && ls.get(`kb:todo:${code}:${id}`, false);
+      const done = (id) => ls.get(`kb:todo:${code}:${id}`, false);
       const items = b.items || [];
       const n = items.filter((i) => done(i.id)).length;
       return `<div class="tasktitle">${esc(b.title)}</div>
-        <ul class="todo">${items.map((i) => `<li><label class="${done(i.id) ? "done" : ""}">${stickerImg(i.icon)}<span class="md">${md(i.text)}</span><input type="checkbox" data-todo="${i.id}" ${done(i.id) ? "checked" : ""} ${T ? "disabled" : ""}></label></li>`).join("")}</ul>
+        <ul class="todo">${items.map((i) => `<li><label class="${done(i.id) ? "done" : ""}">${stickerImg(i.icon)}<span class="md">${md(i.text)}</span><input type="checkbox" data-todo="${i.id}" ${done(i.id) ? "checked" : ""}></label></li>`).join("")}</ul>
         ${role === "student" && items.length ? `<div class="progress"><div style="width:${(100 * n / items.length).toFixed(0)}%"></div></div><div class="muted small">${n} von ${items.length} erledigt${n === items.length ? " 🎉" : ""}</div>` : ""}
-        ${role === "teacher" ? `<p class="muted small">SuS haken auf ihrem eigenen Gerät ab.</p>` : ""}`;
+        ${role === "teacher" ? `<p class="muted small">Abhaken gilt nur auf dem jeweiligen Gerät: SuS haken bei sich ab, du vorne bei dir.</p>` : ""}`;
     }
     case "chart": return `${b.title ? `<div class="tasktitle">${esc(b.title)}</div>` : ""}${b.kind === "function" ? `<div class="chartlegend"></div>` : ""}<div class="chartbox"><canvas></canvas></div>`;
     case "groups": {
@@ -604,11 +604,13 @@ function hydrate(el, b, role, code, opts) {
   });
   if (b.type === "poll" && hasGraphs(b)) requestAnimationFrame(() => drawMinis(el, b));
   if (b.type === "poll" && opts.votes) updateResults(el, b, opts.votes());
+  // Abhaken: auf jedem Gerät nur lokal (auch bei der LP, z.B. vorne am Beamer)
+  if (b.type === "todo") $$("[data-todo]", el).forEach((cb) => cb.onchange = () => {
+    ls.set(`kb:todo:${code}:${cb.dataset.todo}`, cb.checked);
+    cb.closest("label")?.classList.toggle("done", cb.checked);
+    if (role === "student") { el.dataset.sig = ""; opts.rerender?.(); }
+  });
   if (role === "student") {
-    if (b.type === "todo") $$("[data-todo]", el).forEach((cb) => cb.onchange = () => {
-      ls.set(`kb:todo:${code}:${cb.dataset.todo}`, cb.checked);
-      el.dataset.sig = ""; opts.rerender?.();
-    });
     if (b.type === "timer") {
       $("[data-act=mystart]", el)?.addEventListener("click", () => { myTimers[b.id] = { endsAt: Date.now() + b.seconds * 1000 }; });
       $("[data-act=myreset]", el)?.addEventListener("click", () => { delete myTimers[b.id]; });
